@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/constants/app_constants.dart';
 import '../core/services/supabase_service.dart';
 import '../core/services/offline_queue_service.dart';
 import '../core/services/cache_service.dart';
@@ -14,6 +15,7 @@ class AuthProvider extends ChangeNotifier {
   Session? _session;
   ProfileModel? _profile;
   bool _isLoading = true;
+  bool _isPasswordRecovery = false;
   bool _isDisposed = false;
   StreamSubscription<AuthState>? _authSubscription;
   int _authGeneration = 0;
@@ -22,6 +24,7 @@ class AuthProvider extends ChangeNotifier {
   Session? get session => _session;
   ProfileModel? get profile => _profile;
   bool get isLoading => _isLoading;
+  bool get isPasswordRecovery => _isPasswordRecovery;
   bool get isAuthenticated => _user != null;
 
   AuthProvider({Future<void>? coreInitialization})
@@ -64,6 +67,11 @@ class AuthProvider extends ChangeNotifier {
       data,
     ) async {
       final generation = ++_authGeneration;
+      if (data.event == AuthChangeEvent.passwordRecovery) {
+        _isPasswordRecovery = true;
+      } else if (data.event == AuthChangeEvent.signedOut) {
+        _isPasswordRecovery = false;
+      }
       final session = data.session;
       _session = session;
       _user = session?.user;
@@ -116,11 +124,88 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
+  String _formatAuthError(AuthException error, {required bool isSignUp}) {
+    final msg = error.message.toLowerCase();
+    if (msg.contains('invalid login credentials') ||
+        msg.contains('invalid_credentials')) {
+      return 'Email yoki parol noto\'g\'ri';
+    }
+    if (msg.contains('email not confirmed')) {
+      return 'Email manzilingiz tasdiqlanmagan. Pochtani tekshiring';
+    }
+    if (msg.contains('already registered') ||
+        msg.contains('already been registered')) {
+      return 'Bu email allaqachon ro\'yxatdan o\'tgan';
+    }
+    if (msg.contains('password should be at least') ||
+        msg.contains('weak password')) {
+      return 'Parol kamida 8 ta belgidan iborat bo\'lishi kerak';
+    }
+    if (msg.contains('email address not authorized')) {
+      return 'Bu email Supabase test rejimida ruxsat etilmagan (Custom SMTP kerak)';
+    }
+    if (msg.contains('different from the old password') ||
+        msg.contains('same_password')) {
+      return 'Yangi parol avvalgi paroldan farqli bo\'lishi kerak';
+    }
+    if (msg.contains('too many requests') ||
+        msg.contains('rate limit') ||
+        msg.contains('for security purposes')) {
+      return 'Juda ko\'p urinish bo\'ldi. Birozdan so\'ng qayta urinib ko\'ring';
+    }
+    if (msg.contains('network') ||
+        msg.contains('socketexception') ||
+        msg.contains('failed host lookup')) {
+      return 'Internet aloqasini tekshiring';
+    }
+    if (error.message.trim().isNotEmpty) {
+      return error.message;
+    }
+    return isSignUp
+        ? 'Ro\'yxatdan o\'tishda xatolik yuz berdi'
+        : 'Tizimga kirishda xatolik yuz berdi';
+  }
+
+  Future<String?> resetPasswordForEmail(String email) async {
+    try {
+      await SupabaseService.client.auth.resetPasswordForEmail(
+        email.trim(),
+        redirectTo: AppConstants.passwordResetRedirectUrl,
+      );
+      return null;
+    } on AuthException catch (e) {
+      return _formatAuthError(e, isSignUp: false);
+    } catch (e) {
+      return 'Tiklash havolasini yuborishda xatolik yuz berdi';
+    }
+  }
+
+  Future<String?> updatePassword(String newPassword) async {
+    try {
+      final res = await SupabaseService.client.auth.updateUser(
+        UserAttributes(password: newPassword.trim()),
+      );
+      _user = res.user ?? _user;
+      _session = SupabaseService.currentSession ?? _session;
+      _isPasswordRecovery = false;
+      notifyListeners();
+      return null;
+    } on AuthSessionMissingException {
+      return 'Tiklash sessiyasi eskirgan. Parolni tiklashni qaytadan boshlang';
+    } on AuthException catch (e) {
+      return _formatAuthError(e, isSignUp: false);
+    } catch (e) {
+      return 'Parolni yangilashda xatolik yuz berdi';
+    }
+  }
+
+  Future<void> cancelPasswordRecovery() async {
+    _isPasswordRecovery = false;
+    await signOut();
+  }
+
   Future<String?> signIn(String email, String password) async {
     try {
-      _isLoading = true;
-      notifyListeners();
-
       final res = await SupabaseService.client.auth.signInWithPassword(
         email: email.trim(),
         password: password.trim(),
@@ -133,21 +218,14 @@ class AuthProvider extends ChangeNotifier {
       await loadProfile();
       return null;
     } on AuthException catch (e) {
-      _isLoading = false;
-      notifyListeners();
-      return e.message;
+      return _formatAuthError(e, isSignUp: false);
     } catch (e) {
-      _isLoading = false;
-      notifyListeners();
       return 'Tizimga kirishda xatolik yuz berdi';
     }
   }
 
   Future<String?> signUp(String email, String password, String name) async {
     try {
-      _isLoading = true;
-      notifyListeners();
-
       final res = await SupabaseService.client.auth.signUp(
         email: email.trim(),
         password: password.trim(),
@@ -157,6 +235,10 @@ class AuthProvider extends ChangeNotifier {
               : name.trim(),
         },
       );
+
+      if (res.session == null) {
+        return 'Tasdiqlash xati emailingizga yuborildi. Pochtani tasdiqlab qayta kiring';
+      }
 
       _session = res.session;
       _user = res.user;
@@ -170,12 +252,8 @@ class AuthProvider extends ChangeNotifier {
 
       return null;
     } on AuthException catch (e) {
-      _isLoading = false;
-      notifyListeners();
-      return e.message;
+      return _formatAuthError(e, isSignUp: true);
     } catch (e) {
-      _isLoading = false;
-      notifyListeners();
       return 'Ro\'yxatdan o\'tishda xatolik yuz berdi';
     }
   }
@@ -192,6 +270,7 @@ class AuthProvider extends ChangeNotifier {
       _user = null;
       _session = null;
       _profile = null;
+      _isPasswordRecovery = false;
       CacheService.instance.activateUser(null);
       await OfflineQueueService.instance.activateUser(null);
       _isLoading = false;
@@ -226,6 +305,7 @@ class AuthProvider extends ChangeNotifier {
       _user = null;
       _session = null;
       _profile = null;
+      _isPasswordRecovery = false;
       CacheService.instance.activateUser(null);
       await OfflineQueueService.instance.activateUser(null);
       _isLoading = false;

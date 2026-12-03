@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/app_colors.dart';
+import '../../main.dart';
 import '../../providers/auth_provider.dart';
 import '../main_navigation_screen.dart';
 
@@ -28,15 +29,30 @@ class _AuthScreenState extends State<AuthScreen>
   bool _obscureSignInPass = true;
   bool _obscureSignUpPass = true;
   bool _isSubmitting = false;
+  String? _authError;
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    _tabController.addListener(_handleTabChanged);
+  }
+
+  void _handleTabChanged() {
+    if (_tabController.indexIsChanging && _authError != null) {
+      setState(() => _authError = null);
+    }
+  }
+
+  void _clearAuthError() {
+    if (_authError != null) {
+      setState(() => _authError = null);
+    }
   }
 
   @override
   void dispose() {
+    _tabController.removeListener(_handleTabChanged);
     _tabController.dispose();
     _signInEmailController.dispose();
     _signInPasswordController.dispose();
@@ -46,69 +62,88 @@ class _AuthScreenState extends State<AuthScreen>
     super.dispose();
   }
 
-  Future<void> _handleSignIn() async {
-    if (!_signInFormKey.currentState!.validate()) return;
-    setState(() => _isSubmitting = true);
+  Future<void> _submitAuth({
+    required GlobalKey<FormState> formKey,
+    required Future<String?> Function(AuthProvider auth) action,
+    String? successMessage,
+  }) async {
+    if (_isSubmitting) return;
+    if (!formKey.currentState!.validate()) return;
+
+    setState(() {
+      _isSubmitting = true;
+      _authError = null;
+    });
 
     final auth = context.read<AuthProvider>();
-    final error = await auth.signIn(
-      _signInEmailController.text,
-      _signInPasswordController.text,
-    );
+    final error = await action(auth);
 
-    if (mounted) {
-      setState(() => _isSubmitting = false);
-      if (error != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(error),
-            backgroundColor: AppColors.destructive,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      } else {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => const MainNavigationScreen()),
-        );
-      }
+    if (!mounted) return;
+    setState(() {
+      _isSubmitting = false;
+      _authError = error;
+    });
+
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+
+    if (error != null) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(error),
+          backgroundColor: AppColors.destructive,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    if (successMessage != null) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(successMessage),
+          backgroundColor: AppColors.success,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+
+    if (context.findAncestorWidgetOfExactType<AuthGate>() == null) {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const MainNavigationScreen()),
+      );
     }
   }
 
-  Future<void> _handleSignUp() async {
-    if (!_signUpFormKey.currentState!.validate()) return;
-    setState(() => _isSubmitting = true);
+  Future<void> _showForgotPasswordSheet() async {
+    _clearAuthError();
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _ForgotPasswordSheet(
+        initialEmail: _signInEmailController.text.trim(),
+      ),
+    );
+  }
 
-    final auth = context.read<AuthProvider>();
-    final error = await auth.signUp(
+  Future<void> _handleSignIn() => _submitAuth(
+    formKey: _signInFormKey,
+    action: (auth) => auth.signIn(
+      _signInEmailController.text,
+      _signInPasswordController.text,
+    ),
+  );
+
+  Future<void> _handleSignUp() => _submitAuth(
+    formKey: _signUpFormKey,
+    action: (auth) => auth.signUp(
       _signUpEmailController.text,
       _signUpPasswordController.text,
       _signUpNameController.text,
-    );
-
-    if (mounted) {
-      setState(() => _isSubmitting = false);
-      if (error != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(error),
-            backgroundColor: AppColors.destructive,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Xush kelibsiz! 🎉'),
-            backgroundColor: AppColors.success,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => const MainNavigationScreen()),
-        );
-      }
-    }
-  }
+    ),
+    successMessage: 'Xush kelibsiz! 🎉',
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -231,9 +266,51 @@ class _AuthScreenState extends State<AuthScreen>
                         ),
                         const SizedBox(height: 20),
 
+                        if (_authError != null) ...[
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.destructive.withValues(
+                                alpha: 0.1,
+                              ),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: AppColors.destructive.withValues(
+                                  alpha: 0.35,
+                                ),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.error_outline_rounded,
+                                  color: AppColors.destructive,
+                                  size: 20,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    _authError!,
+                                    style: const TextStyle(
+                                      color: AppColors.destructive,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                        ],
+
                         // Form Tab Views
                         SizedBox(
-                          height: 280,
+                          height: 308,
                           child: TabBarView(
                             controller: _tabController,
                             children: [
@@ -247,6 +324,7 @@ class _AuthScreenState extends State<AuthScreen>
                                     TextFormField(
                                       controller: _signInEmailController,
                                       keyboardType: TextInputType.emailAddress,
+                                      onChanged: (_) => _clearAuthError(),
                                       decoration: const InputDecoration(
                                         labelText: 'Email',
                                         hintText: 'siz@example.com',
@@ -269,6 +347,7 @@ class _AuthScreenState extends State<AuthScreen>
                                     TextFormField(
                                       controller: _signInPasswordController,
                                       obscureText: _obscureSignInPass,
+                                      onChanged: (_) => _clearAuthError(),
                                       decoration: InputDecoration(
                                         labelText: 'Parol',
                                         hintText: '••••••••',
@@ -333,6 +412,7 @@ class _AuthScreenState extends State<AuthScreen>
                                   children: [
                                     TextFormField(
                                       controller: _signUpNameController,
+                                      onChanged: (_) => _clearAuthError(),
                                       decoration: const InputDecoration(
                                         labelText: 'Ismingiz',
                                         hintText: 'Aziz',
@@ -346,6 +426,7 @@ class _AuthScreenState extends State<AuthScreen>
                                     TextFormField(
                                       controller: _signUpEmailController,
                                       keyboardType: TextInputType.emailAddress,
+                                      onChanged: (_) => _clearAuthError(),
                                       decoration: const InputDecoration(
                                         labelText: 'Email',
                                         hintText: 'siz@example.com',
@@ -368,6 +449,7 @@ class _AuthScreenState extends State<AuthScreen>
                                     TextFormField(
                                       controller: _signUpPasswordController,
                                       obscureText: _obscureSignUpPass,
+                                      onChanged: (_) => _clearAuthError(),
                                       decoration: InputDecoration(
                                         labelText: 'Parol (kamida 8 belgi)',
                                         hintText: '••••••••',

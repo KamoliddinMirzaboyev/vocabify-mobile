@@ -5,6 +5,7 @@ class AppConstants {
   static const String supabaseUrl = 'https://iqribysjojmpjjctjlbf.supabase.co';
   static const String supabaseAnonKey =
       'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlxcmlieXNqb2ptcGpqY3RqbGJmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc4MDc0NjIsImV4cCI6MjA5MzM4MzQ2Mn0.0e2lB1Ebe9H58byMYTSQBlktYsj-_XO5LnkMIHYWrB0';
+  static const String passwordResetRedirectUrl = 'vocabify://reset-callback';
 
   // Outbox storage key
   static const String outboxKey = 'vocabify_outbox_v1';
