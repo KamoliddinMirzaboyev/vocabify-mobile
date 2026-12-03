@@ -20,7 +20,10 @@ import 'providers/quiz_provider.dart';
 import 'providers/stats_provider.dart';
 import 'screens/splash/splash_screen.dart';
 import 'screens/auth/auth_screen.dart';
+import 'screens/auth/reset_password_screen.dart';
 import 'screens/main_navigation_screen.dart';
+
+final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -103,6 +106,7 @@ class VocabifyApp extends StatelessWidget {
     final theme = context.watch<ThemeProvider>();
 
     return MaterialApp(
+      navigatorKey: appNavigatorKey,
       title: 'Vocabify',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
@@ -149,6 +153,16 @@ class AuthGate extends StatelessWidget {
           ),
         ),
       );
+    }
+
+    if (auth.isPasswordRecovery) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final nav = appNavigatorKey.currentState;
+        if (nav != null && nav.canPop()) {
+          nav.popUntil((route) => route.isFirst);
+        }
+      });
+      return const ResetPasswordScreen();
     }
 
     if (auth.isAuthenticated) {

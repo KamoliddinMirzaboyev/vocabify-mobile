@@ -5,7 +5,10 @@ import '../../core/constants/app_colors.dart';
 import '../../core/services/tts_service.dart';
 import '../../models/card_model.dart';
 import '../../models/deck_model.dart';
+import '../../providers/auth_provider.dart';
+import '../../providers/cards_provider.dart';
 import '../../providers/quiz_provider.dart';
+import '../../providers/stats_provider.dart';
 import 'quiz_results_screen.dart';
 
 class QuizPlayScreen extends StatefulWidget {
@@ -25,6 +28,32 @@ class QuizPlayScreen extends StatefulWidget {
 }
 
 class _QuizPlayScreenState extends State<QuizPlayScreen> {
+  bool _hasNavigatedToResults = false;
+
+  /// Pushes the quiz outcome into in-memory cards and refreshes statistics so
+  /// Home and Stats do not stay stale until a manual refresh.
+  void _refreshAfterQuiz() {
+    final quiz = context.read<QuizProvider>();
+    final cardsProv = context.read<CardsProvider>();
+    final statsProv = context.read<StatsProvider>();
+    final userId = context.read<AuthProvider>().user?.id;
+
+    cardsProv.applyCardUpdates(
+      quiz.results.map(
+        (r) => r.card.copyWith(
+          totalReviews: r.card.totalReviews + 1,
+          correctReviews: r.card.correctReviews + (r.isCorrect ? 1 : 0),
+        ),
+      ),
+    );
+    if (userId != null) {
+      // Give the queued review writes a moment to reach the server.
+      Future.delayed(const Duration(seconds: 1), () {
+        statsProv.loadStats(userId, force: true);
+      });
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -43,7 +72,13 @@ class _QuizPlayScreenState extends State<QuizPlayScreen> {
     final quiz = context.watch<QuizProvider>();
 
     if (quiz.isQuizFinished) {
+      if (_hasNavigatedToResults) {
+        return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      }
+      _hasNavigatedToResults = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _refreshAfterQuiz();
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
@@ -241,7 +276,14 @@ class _QuizPlayScreenState extends State<QuizPlayScreen> {
                                     final speakWord = quiz.direction == 'en-uz'
                                         ? q.card.word
                                         : q.card.translation;
-                                    TtsService.instance.speak(speakWord);
+                                    TtsService.instance.speak(
+                                      speakWord,
+                                      // Uzbek has no TTS voice on most
+                                      // devices; Turkish is the closest.
+                                      lang: quiz.direction == 'en-uz'
+                                          ? 'en-US'
+                                          : 'tr-TR',
+                                    );
                                   },
                                 ),
                               ],

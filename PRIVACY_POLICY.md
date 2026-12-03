@@ -18,7 +18,7 @@ Vocabify ilovasi foydalanuvchilarga qulay va xavfsiz xizmat ko'rsatish maqsadida
 2. **O'quv va Faoliyat Ma'lumotlari:**
    - Foydalanuvchi yaratgan yoki import qilgan so'z to'plamlari (Decks) va kartalari (Cards);
    - Interval takrorlash (SM-2) natijalari, reytinglar, kunlik maqsadlar va o'rganish statistikasi (Streak);
-   - Onlayn "So'z jangi" (Word Battle) natijalari va ochkolari.
+   - AI orqali so'z qo'shish funksiyasida foydalanuvchi tanlagan rasm va yozgan so'rov matni (faqat shu funksiya ishlatilganda, 3-bo'limga qarang).
 
 3. **Qurilma va Ilova Sozlamalari:**
    - Ilova mavzusi (Light/Dark mode);
@@ -33,7 +33,7 @@ To'plangan ma'lumotlar quyidagi maqsadlarda ishlatiladi:
 - Foydalanuvchi hisobini boshqarish va autentifikatsiyadan o'tkazish;
 - So'zlarni interval takrorlash (SRS) algoritmi asosida o'z vaqtida taqdim etish;
 - Kunlik o'quv eslatmalarini yuborish (foydalanuvchi ruxsati bilan);
-- Onlayn multiplayer so'z janglarini tashkil etish;
+- Foydalanuvchi so'rovi bo'yicha rasm va matndan AI yordamida so'zlar ajratib berish;
 - Ilova ishini optimallashtirish va oflayn rejimda uzluksiz ishlashini ta'minlash.
 
 ---
@@ -43,6 +43,12 @@ To'plangan ma'lumotlar quyidagi maqsadlarda ishlatiladi:
 Vocabify ma'lumotlar bazasi va autentifikatsiya uchun ishonchli xizmatlardan foydalanadi:
 - **Supabase Inc.:** Xavfsiz bulutli ma'lumotlar bazasi va foydalanuvchilarni ro'yxatdan o'tkazish tizimi. Supabase ma'lumotlari sanoat standartidagi shifrlash (AES-256 va TLS) bilan himoyalangan.
 
+**AI xizmatlari (ixtiyoriy):** "AI bilan so'z qo'shish" funksiyasi faqat foydalanuvchi o'z Groq yoki Google Gemini API kalitini kiritgan taqdirda ishlaydi. Foydalanuvchi bu funksiyadan foydalanganda tanlangan rasm va yozilgan so'rov matni foydalanuvchi tanlagan xizmatga uzatiladi:
+- **Groq Inc.** (`api.groq.com`);
+- **Google LLC — Gemini API** (`generativelanguage.googleapis.com`).
+
+Bu ma'lumotlar tegishli xizmatning o'z maxfiylik siyosati va shartlari asosida qayta ishlanadi. Vocabify rasmlarni o'z serverida saqlamaydi. API kalitlari faqat foydalanuvchi qurilmasining shifrlangan xotirasida (Android Keystore / iOS Keychain) saqlanadi va Vocabify serveriga yuborilmaydi.
+
 Ilova uchinchi tomon reklama tarmoqlari (AdMob va h.k.) bilan foydalanuvchilarning shaxsiy ma'lumotlarini baham ko'rmaydi va sotmaydi.
 
 ---
@@ -50,11 +56,13 @@ Ilova uchinchi tomon reklama tarmoqlari (AdMob va h.k.) bilan foydalanuvchilarni
 ## 4. Ruxsatnomalar (App Permissions)
 
 Ilova faqat o'z funksiyalarini bajarish uchun zarur bo'lgan minimal ruxsatnomalarni so'raydi:
-- **Internet & Tarmoq holati (`INTERNET`, `ACCESS_NETWORK_STATE`):** Supabase bilan ma'lumotlarni sinxronlash va onlayn janglar uchun.
+- **Internet & Tarmoq holati (`INTERNET`, `ACCESS_NETWORK_STATE`):** Supabase bilan ma'lumotlarni sinxronlash va AI xizmatlariga so'rov yuborish uchun.
 - **Bildirishnomalar (`POST_NOTIFICATIONS`):** Foydalanuvchi belgilagan vaqtda kunlik so'z takrorlash eslatmasini yuborish uchun.
 - **Vibratsiya (`VIBRATE`):** Mashqlar va testlardagi taktil aloqa (Haptic Feedback) uchun.
 
-Ilova geolokatsiya, kamera, kontaktlar yoki mikrofon kabi shaxsiy ruxsatnomalarni talab qilmaydi.
+- **Kamera (`CAMERA`):** Faqat foydalanuvchi "AI bilan so'z qo'shish" ichida rasmga olishni o'zi tanlaganda so'raladi. Ruxsat rad etilsa ham ilovaning qolgan funksiyalari ishlayveradi. Galereyadan rasm tanlash tizimning rasm tanlagichi orqali amalga oshadi va butun galereyaga kirish talab qilinmaydi.
+
+Ilova geolokatsiya, kontaktlar yoki mikrofon kabi ruxsatnomalarni talab qilmaydi.
 
 ---
 

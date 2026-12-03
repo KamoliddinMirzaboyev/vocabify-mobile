@@ -215,6 +215,16 @@ class _DecksScreenState extends State<DecksScreen>
                               );
                               return;
                             }
+                            if (name.length > 120) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Nom 120 belgidan oshmasligi kerak',
+                                  ),
+                                ),
+                              );
+                              return;
+                            }
 
                             final messenger = ScaffoldMessenger.of(context);
                             setModalState(() => isSubmitting = true);
@@ -222,14 +232,17 @@ class _DecksScreenState extends State<DecksScreen>
                                 .read<AuthProvider>()
                                 .user
                                 ?.id;
+                            DeckModel? created;
                             if (userId != null) {
-                              await context.read<DecksProvider>().createDeck(
-                                userId: userId,
-                                name: name,
-                                description: descController.text.trim(),
-                                icon: selectedIcon,
-                                color: selectedColor,
-                              );
+                              created = await context
+                                  .read<DecksProvider>()
+                                  .createDeck(
+                                    userId: userId,
+                                    name: name,
+                                    description: descController.text.trim(),
+                                    icon: selectedIcon,
+                                    color: selectedColor,
+                                  );
                             }
 
                             if (ctx.mounted) {
@@ -237,9 +250,15 @@ class _DecksScreenState extends State<DecksScreen>
                             }
                             if (mounted) {
                               messenger.showSnackBar(
-                                const SnackBar(
-                                  content: Text('To\'plam yaratildi!'),
-                                  backgroundColor: AppColors.success,
+                                SnackBar(
+                                  content: Text(
+                                    created != null
+                                        ? 'To\'plam yaratildi!'
+                                        : 'To\'plam yaratib bo\'lmadi',
+                                  ),
+                                  backgroundColor: created != null
+                                      ? AppColors.success
+                                      : AppColors.destructive,
                                 ),
                               );
                             }

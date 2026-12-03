@@ -3,7 +3,8 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import '../../core/utils/json_import_helper.dart';
+import '../../widgets/ai_prompt_dialog.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -30,141 +31,6 @@ class _BulkImportScreenState extends State<BulkImportScreen> {
   bool _isImporting = false;
   bool _isExporting = false;
 
-  static const String _sampleJson = '''[
-  {
-    "word": "serendipity",
-    "translation": "tasodifiy yaxshi narsa topish",
-    "example": "Meeting her was pure serendipity."
-  }
-]''';
-
-  static const String _aiPromptTemplate = '''Quyidagi so'zlarni berilgan JSON formatiga o'tkazib ber. Har bir so'z uchun inglizcha so'z (word), o'zbekcha tarjimasi (translation) va inglizcha misol gap (example) bo'lsin. Faqat toza JSON formatida javob qaytar (boshqa hech qanday izoh yoki belgilarsiz):
-
-[
-  {
-    "word": "serendipity",
-    "translation": "tasodifiy yaxshi narsa topish",
-    "example": "Meeting her was pure serendipity."
-  }
-]
-
-So'zlar ro'yxati:
-''';
-
-  void _showPromptDialog(BuildContext context, bool isDark) {
-    Clipboard.setData(const ClipboardData(text: _aiPromptTemplate));
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: const Color(0xFF2563EB).withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Icon(
-                Icons.auto_awesome_rounded,
-                color: Color(0xFF2563EB),
-                size: 20,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                'AI uchun prompt',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.bold,
-                  color: isDark ? Colors.white : const Color(0xFF0F172A),
-                ),
-              ),
-            ),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Prompt nusxalandi! 📋\nUni ChatGPT, Claude yoki Gemini\'ga yuborib, so\'zlaringizni tayyor JSON holida olishingiz mumkin:',
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.4,
-                color: isDark ? Colors.white70 : const Color(0xFF64748B),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: isDark
-                    ? const Color(0xFF0F172A)
-                    : const Color(0xFFF8FAFC),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: isDark
-                      ? const Color(0xFF334155)
-                      : const Color(0xFFE2E8F0),
-                ),
-              ),
-              child: SelectableText(
-                _aiPromptTemplate,
-                style: TextStyle(
-                  fontFamily: 'monospace',
-                  fontSize: 11.5,
-                  height: 1.35,
-                  color: isDark
-                      ? const Color(0xFFCBD5E1)
-                      : const Color(0xFF334155),
-                ),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(
-              'Yopish',
-              style: TextStyle(
-                color: isDark ? Colors.white60 : const Color(0xFF64748B),
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          ElevatedButton.icon(
-            onPressed: () {
-              Clipboard.setData(const ClipboardData(text: _aiPromptTemplate));
-              Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Prompt buferga nusxalandi! 📋'),
-                  behavior: SnackBarBehavior.floating,
-                  backgroundColor: Color(0xFF1E293B),
-                ),
-              );
-            },
-            icon: const Icon(Icons.copy_rounded, size: 16),
-            label: const Text('Qayta nusxalash'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF1E293B),
-              foregroundColor: Colors.white,
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
   void initState() {
     super.initState();
@@ -183,43 +49,6 @@ So'zlar ro'yxati:
   void dispose() {
     _jsonController.dispose();
     super.dispose();
-  }
-
-  List<Map<String, dynamic>> _cleanAndParseJson(String rawText) {
-    var text = rawText.trim();
-    if (text.isEmpty) return [];
-
-    // Strip markdown fences
-    text = text.replaceAll(RegExp(r'```json\s*', caseSensitive: false), '');
-    text = text.replaceAll(RegExp(r'```\s*'), '');
-
-    final startBracket = text.indexOf('[');
-    final endBracket = text.lastIndexOf(']');
-
-    if (startBracket != -1 && endBracket != -1 && endBracket > startBracket) {
-      text = text.substring(startBracket, endBracket + 1);
-    } else {
-      final startBrace = text.indexOf('{');
-      final endBrace = text.lastIndexOf('}');
-      if (startBrace != -1 && endBrace != -1 && endBrace > startBrace) {
-        text = text.substring(startBrace, endBrace + 1);
-      }
-    }
-
-    try {
-      final parsed = jsonDecode(text);
-      if (parsed is List) {
-        return parsed
-            .whereType<Map>()
-            .map((e) => Map<String, dynamic>.from(e))
-            .toList();
-      } else if (parsed is Map) {
-        return [Map<String, dynamic>.from(parsed)];
-      }
-    } catch (e) {
-      debugPrint('JSON parse error: $e');
-    }
-    return [];
   }
 
   Future<void> _pickFile() async {
@@ -255,7 +84,7 @@ So'zlar ro'yxati:
       return;
     }
 
-    final items = _cleanAndParseJson(_jsonController.text);
+    final items = JsonImportHelper.parse(_jsonController.text);
     final validItems = items
         .where(
           (e) =>
@@ -288,6 +117,7 @@ So'zlar ro'yxati:
         items: validItems,
       );
 
+      if (count == 0) throw Exception('So\'zlar serverga saqlanmadi');
       decksProv.updateCardCount(_selectedDeckId!, count);
 
       if (mounted) {
@@ -381,7 +211,7 @@ So'zlar ro'yxati:
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final decks = context.watch<DecksProvider>().decks;
-    final parsedItems = _cleanAndParseJson(_jsonController.text);
+    final parsedItems = JsonImportHelper.parse(_jsonController.text);
     final validItems = parsedItems
         .where(
           (e) =>
@@ -467,7 +297,7 @@ So'zlar ro'yxati:
                   ),
                 ),
                 GestureDetector(
-                  onTap: () => _showPromptDialog(context, isDark),
+                  onTap: () => showAiPromptDialog(context, isDark),
                   child: const Text(
                     'Promptni olish',
                     style: TextStyle(
@@ -493,7 +323,7 @@ So'zlar ro'yxati:
                 height: 1.45,
               ),
               decoration: InputDecoration(
-                hintText: _sampleJson,
+                hintText: JsonImportHelper.sampleJson,
                 hintStyle: TextStyle(
                   fontFamily: 'monospace',
                   fontSize: 12,

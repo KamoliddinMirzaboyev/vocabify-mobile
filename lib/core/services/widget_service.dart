@@ -95,6 +95,9 @@ class WidgetService {
     await syncFromCardsAndStreak(cards: cards, streak: streak);
   }
 
+  /// Emits when the widget is tapped while the app is already running.
+  static Stream<Uri?> get clicks => HomeWidget.widgetClicked;
+
   /// Checks if app was launched by tapping the Home Screen Widget
   static Future<Uri?> getLaunchUri() async {
     try {

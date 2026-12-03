@@ -235,9 +235,13 @@ class CardsProvider extends ChangeNotifier {
     await CacheService.instance.cacheAllCards(_allCards);
 
     try {
-      await OfflineQueueService.instance.queuedWrite(
+      final ok = await OfflineQueueService.instance.queuedWrite(
         QueuedOp(kind: OpKind.insert, table: 'cards', rows: [newCard.toJson()]),
       );
+      if (!ok) {
+        await _rollbackInsertedCards(deckId, {newCard.id});
+        return null;
+      }
       OfflineQueueService.instance.flushQueue();
       return newCard;
     } catch (e) {
@@ -253,13 +257,16 @@ class CardsProvider extends ChangeNotifier {
     required String translation,
     String? exampleSentence,
   }) async {
+    final example = exampleSentence?.trim();
+    final exampleValue = (example == null || example.isEmpty) ? null : example;
     final currentList = _deckCards[deckId] ?? [];
     _deckCards[deckId] = currentList.map((c) {
       if (c.id == cardId) {
         return c.copyWith(
           word: word.trim(),
           translation: translation.trim(),
-          exampleSentence: exampleSentence?.trim(),
+          exampleSentence: exampleValue,
+          clearExampleSentence: exampleValue == null,
         );
       }
       return c;
@@ -270,7 +277,8 @@ class CardsProvider extends ChangeNotifier {
         return c.copyWith(
           word: word.trim(),
           translation: translation.trim(),
-          exampleSentence: exampleSentence?.trim(),
+          exampleSentence: exampleValue,
+          clearExampleSentence: exampleValue == null,
         );
       }
       return c;
@@ -291,7 +299,7 @@ class CardsProvider extends ChangeNotifier {
           values: {
             'word': word.trim(),
             'translation': translation.trim(),
-            'example_sentence': exampleSentence?.trim(),
+            'example_sentence': exampleValue,
             'updated_at': DateTime.now().toIso8601String(),
           },
         ),
@@ -300,6 +308,16 @@ class CardsProvider extends ChangeNotifier {
     } catch (e) {
       debugPrint('Error updating card: $e');
     }
+  }
+
+  Future<void> _rollbackInsertedCards(String deckId, Set<String> ids) async {
+    _deckCards[deckId] = (_deckCards[deckId] ?? [])
+        .where((c) => !ids.contains(c.id))
+        .toList();
+    _allCards = _allCards.where((c) => !ids.contains(c.id)).toList();
+    notifyListeners();
+    await CacheService.instance.cacheDeckCards(deckId, _deckCards[deckId]!);
+    await CacheService.instance.cacheAllCards(_allCards);
   }
 
   Future<void> deleteCard(String cardId, String deckId) async {
@@ -320,6 +338,25 @@ class CardsProvider extends ChangeNotifier {
     } catch (e) {
       debugPrint('Error deleting card: $e');
     }
+  }
+
+  /// Replaces cards (matched by id) in memory, e.g. after a study session or
+  /// quiz changed their review stats, so other screens do not show stale data.
+  void applyCardUpdates(Iterable<CardModel> updated) {
+    final byId = {for (final c in updated) c.id: c};
+    if (byId.isEmpty) return;
+    _allCards = _allCards.map((c) => byId[c.id] ?? c).toList();
+    _deckCards.updateAll(
+      (_, list) => list.map((c) => byId[c.id] ?? c).toList(),
+    );
+    notifyListeners();
+  }
+
+  /// Re-reads cards from the local cache (which study sessions update
+  /// immediately) into memory.
+  Future<void> refreshFromCache() async {
+    final cached = await CacheService.instance.getCachedAllCards();
+    applyCardUpdates(cached);
   }
 
   Future<void> removeCardsForDeck(String deckId) async {
@@ -387,31 +424,18 @@ class CardsProvider extends ChangeNotifier {
     await CacheService.instance.cacheAllCards(_allCards);
 
     try {
-      await OfflineQueueService.instance.queuedWrite(
+      final ok = await OfflineQueueService.instance.queuedWrite(
         QueuedOp(kind: OpKind.insert, table: 'cards', rows: rows),
       );
+      if (!ok) {
+        await _rollbackInsertedCards(deckId, newCards.map((c) => c.id).toSet());
+        return 0;
+      }
       OfflineQueueService.instance.flushQueue();
       return rows.length;
     } catch (e) {
       debugPrint('Error in bulk import: $e');
       return rows.length;
     }
-  }
-
-  /// AI helper to fetch pronunciation, translation, example sentence for a word
-  Future<Map<String, dynamic>?> generateWordInfoWithAI(String word) async {
-    try {
-      final res = await SupabaseService.client.functions.invoke(
-        'ai-card-helper',
-        body: {'word': word.trim()},
-      );
-
-      if (res.status == 200 && res.data != null) {
-        return Map<String, dynamic>.from(res.data as Map);
-      }
-    } catch (e) {
-      debugPrint('Supabase AI helper error: $e');
-    }
-    return null;
   }
 }

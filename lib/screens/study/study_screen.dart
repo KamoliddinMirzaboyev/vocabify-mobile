@@ -10,6 +10,7 @@ import '../../core/utils/srs.dart';
 import '../../core/utils/helpers.dart';
 import '../../models/card_model.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/cards_provider.dart';
 import '../../providers/study_provider.dart';
 import '../../providers/stats_provider.dart';
 
@@ -36,10 +37,16 @@ class _StudyScreenState extends State<StudyScreen>
   late AnimationController _flipController;
   late Animation<double> _flipAnimation;
   final TextEditingController _typingInputController = TextEditingController();
+  late final CardsProvider _cardsProv;
+  late final StatsProvider _statsProv;
+  String? _userId;
 
   @override
   void initState() {
     super.initState();
+    _cardsProv = context.read<CardsProvider>();
+    _statsProv = context.read<StatsProvider>();
+    _userId = context.read<AuthProvider>().user?.id;
     _flipController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 350),
@@ -66,6 +73,18 @@ class _StudyScreenState extends State<StudyScreen>
   void dispose() {
     _flipController.dispose();
     _typingInputController.dispose();
+    // Leaving the session (also via the back button) must refresh the cards
+    // and statistics other screens show.
+    final cards = _cardsProv;
+    final stats = _statsProv;
+    final userId = _userId;
+    Future.microtask(() async {
+      await cards.refreshFromCache();
+      if (userId != null) {
+        await Future<void>.delayed(const Duration(seconds: 1));
+        stats.loadStats(userId, force: true);
+      }
+    });
     super.dispose();
   }
 
@@ -213,6 +232,7 @@ class _StudyScreenState extends State<StudyScreen>
                         onTap: () {
                           if (study.isTypingMode) {
                             _flipController.reset();
+                            _typingInputController.clear();
                             study.setTypingMode(false);
                           }
                         },
@@ -272,6 +292,7 @@ class _StudyScreenState extends State<StudyScreen>
                         onTap: () {
                           if (!study.isTypingMode) {
                             _flipController.reset();
+                            _typingInputController.clear();
                             study.setTypingMode(true);
                           }
                         },
@@ -472,7 +493,7 @@ class _StudyScreenState extends State<StudyScreen>
                 card.pronunciation!.isNotEmpty) ...[
               const SizedBox(height: 8),
               Text(
-                '/${card.pronunciation}/',
+                AppHelpers.formatPronunciation(card.pronunciation!),
                 style: TextStyle(
                   fontSize: 16,
                   color: isDark
@@ -1197,10 +1218,14 @@ class _StudyScreenState extends State<StudyScreen>
                         onPressed: () {
                           final userId = context.read<AuthProvider>().user?.id;
                           if (userId != null) {
+                            _typingInputController.clear();
+                            _flipController.reset();
                             study.initSession(
                               userId: userId,
                               deckId: widget.deckId,
                               startInTypingMode: widget.startInTypingMode,
+                              forceAllCards: widget.forceAllCards,
+                              customCards: widget.customCards,
                             );
                           }
                         },

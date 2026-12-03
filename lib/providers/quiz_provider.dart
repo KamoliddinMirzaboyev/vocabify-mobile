@@ -165,7 +165,8 @@ class QuizProvider extends ChangeNotifier {
     _timer?.cancel();
 
     final q = currentQuestion!;
-    final isCorrect = option == q.correctAnswer;
+    final isCorrect =
+        option.trim().toLowerCase() == q.correctAnswer.trim().toLowerCase();
     _selectedAnswer = option;
     _isAnswered = true;
 

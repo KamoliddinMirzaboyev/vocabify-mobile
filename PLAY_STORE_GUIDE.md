@@ -47,7 +47,7 @@ Yig'ilgan fayl quyidagi yo'lda hosil bo'ladi:
 build/app/outputs/bundle/release/app-release.aab
 ```
 
-*Joriy versiya: `version: 1.0.3+4`*
+*Joriy versiya: `version: 1.0.5+6`*
 
 Tayyorlangan App Bundle fayli loyiha asosiy papkasida ham tayyorlab qo'yilgan:
 👉 `Vocabify.aab` (~57 MB)
@@ -59,14 +59,14 @@ Tayyorlangan App Bundle fayli loyiha asosiy papkasida ham tayyorlab qo'yilgan:
 ### A. Ilova tafsilotlari (Main Store Listing):
 - **Ilova nomi (App name, max 30 belgi):** `Vocabify: So'z Yodlash & SRS`
 - **Qisqa tavsif (Short description, max 80 belgi):**
-  > Interaktiv kartalar, interval takrorlash (SM-2), vidjet va so'z janglari.
+  > Interaktiv kartalar, interval takrorlash (SM-2), vidjet va AI yordamida so'z qo'shish.
 - **To'liq tavsif (Full description):**
   > Vocabify — xorijiy tillardagi so'zlarni samarali va uzoq muddatli xotirada mustahkamlash uchun zamonaviy yordamchingiz!
   >
   > Asosiy imkoniyatlar:
   > • Ilmiy asoslangan SM-2 interval takrorlash (Spaced Repetition) tizimi;
   > • 📱 Telefon bosh ekrani uchun interaktiv Vidjet (Kun so'zi va takrorlash);
-  > • ⚔️ Real vaqtda boshqa foydalanuvchilar bilan 1v1 "So'z jangi" (Word Battle);
+  > • ✨ AI yordamida so'z qo'shish: matn yoki rasm (kamera/galereya) orqali, Groq va Gemini bilan (o'z API kalitingiz kerak);
   > • 3D flip kartochkalar va talaffuzni eshitish (TTS);
   > • Yozma mashqlar (Typing mode) va interaktiv testlar (Quiz);
   > • Kunlik o'rganish statistikasi, qiyin so'zlar tahlili va streak hisobi;
@@ -76,7 +76,7 @@ Tayyorlangan App Bundle fayli loyiha asosiy papkasida ham tayyorlab qo'yilgan:
 ### B. Grafik aktivlar (Graphics Assets — `play_store_assets/` papkasida tayyor):
 1. **Ilova belgisi (App Icon):** `play_store_assets/app_icon_512x512.png` (512 x 512 px PNG).
 2. **Asosiy reklama banneri (Feature Graphic):** `play_store_assets/feature_graphic_1024x500.jpg` (1024 x 500 px ultra-premium banner).
-3. **Skrinshotlar (Phone Screenshots):** Telefoningizda olingan 4-6 ta skrinshot (Bosh sahifa, Kartalar, Word Battle, Statistika).
+3. **Skrinshotlar (Phone Screenshots):** Telefoningizda olingan 4-6 ta skrinshot (Bosh sahifa, Kartalar, AI bilan so'z qo'shish, Statistika).
 
 ### C. Maxfiylik siyosati (Privacy Policy):
 Play Console'da `App content` -> `Privacy policy` bo'limiga [PRIVACY_POLICY.md](./PRIVACY_POLICY.md) ning GitHub xomaki (raw) havolasini kiriting:

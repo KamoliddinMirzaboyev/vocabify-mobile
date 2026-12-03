@@ -1,16 +1,22 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../core/constants/app_colors.dart';
+import '../core/services/widget_service.dart';
 import '../providers/auth_provider.dart';
 import '../providers/decks_provider.dart';
 import '../providers/cards_provider.dart';
 import '../providers/stats_provider.dart';
+import '../providers/study_provider.dart';
+import '../providers/quiz_provider.dart';
 import 'home/home_screen.dart';
 import 'decks/decks_screen.dart';
 import 'stats/stats_screen.dart';
 import 'profile/profile_screen.dart';
+import 'study/study_screen.dart';
 
 class MainNavigationScreen extends StatefulWidget {
   final int initialIndex;
@@ -23,12 +29,18 @@ class MainNavigationScreen extends StatefulWidget {
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   late int _currentIndex;
   final List<Widget?> _screens = List<Widget?>.filled(4, null);
+  late final AuthProvider _auth;
+  StreamSubscription<Uri?>? _widgetClicks;
 
   @override
   void initState() {
     super.initState();
     _currentIndex = widget.initialIndex.clamp(0, _screens.length - 1);
     _screens[_currentIndex] = _buildScreen(_currentIndex);
+    _auth = context.read<AuthProvider>();
+    _auth.addListener(_handleAuthChanged);
+    _widgetClicks = WidgetService.clicks.listen(_handleWidgetUri);
+    WidgetService.getLaunchUri().then(_handleWidgetUri);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final user = context.read<AuthProvider>().user;
@@ -38,6 +50,35 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         context.read<StatsProvider>().loadStats(user.id);
       }
     });
+  }
+
+  /// Drops in-memory data when the session ends for any reason (manual
+  /// sign-out, expired session, account deletion).
+  void _handleAuthChanged() {
+    if (_auth.isLoading || _auth.isAuthenticated || !mounted) return;
+    context.read<DecksProvider>().clear();
+    context.read<CardsProvider>().clear();
+    context.read<StatsProvider>().clear();
+    context.read<StudyProvider>().clear();
+    context.read<QuizProvider>().clear();
+  }
+
+  /// Opens the study session when the Home Screen widget (`vocabify://study`)
+  /// is tapped.
+  void _handleWidgetUri(Uri? uri) {
+    if (uri == null || !mounted) return;
+    if (uri.scheme == 'vocabify' && uri.host == 'study') {
+      Navigator.of(
+        context,
+      ).push(MaterialPageRoute(builder: (_) => const StudyScreen()));
+    }
+  }
+
+  @override
+  void dispose() {
+    _widgetClicks?.cancel();
+    _auth.removeListener(_handleAuthChanged);
+    super.dispose();
   }
 
   void _onTabSelected(int index) {

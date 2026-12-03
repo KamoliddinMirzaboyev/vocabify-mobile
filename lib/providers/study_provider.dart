@@ -35,6 +35,8 @@ class StudyProvider extends ChangeNotifier {
 
   // Exit animation state ('left' | 'right' | null)
   String? _exitAnim;
+  bool _isRating = false;
+  Future<void> _writeChain = Future<void>.value();
 
   List<CardModel> get queue => _queue;
   int get currentIndex => _currentIndex;
@@ -150,7 +152,20 @@ class StudyProvider extends ChangeNotifier {
       final list = (res as List)
           .map((e) => CardModel.fromJson(e as Map<String, dynamic>))
           .toList();
-      _queue = list;
+      // Reviews that are still waiting in the offline outbox are already in
+      // the local cache; prefer that fresher copy over the stale server row.
+      final localById = {for (final c in localCards) c.id: c};
+      final merged = list.map((server) {
+        final local = localById[server.id];
+        if (local == null || local.lastReviewedAt == null) return server;
+        final serverAt = server.lastReviewedAt;
+        return (serverAt == null || local.lastReviewedAt!.isAfter(serverAt))
+            ? local
+            : server;
+      });
+      _queue = forceAllCards
+          ? merged.toList()
+          : merged.where((c) => c.dueDate.compareTo(today) <= 0).toList();
     } catch (e) {
       debugPrint(
         'Error or timeout initializing study session from Supabase, relying on cache: $e',
@@ -230,8 +245,28 @@ class StudyProvider extends ChangeNotifier {
     void Function(ProfileModel updatedProfile)? onProfileUpdated,
   }) async {
     final card = currentCard;
-    if (card == null) return;
+    if (card == null || _isRating) return;
+    _isRating = true;
+    try {
+      await _applyRating(
+        card,
+        rating,
+        userId: userId,
+        currentProfile: currentProfile,
+        onProfileUpdated: onProfileUpdated,
+      );
+    } finally {
+      _isRating = false;
+    }
+  }
 
+  Future<void> _applyRating(
+    CardModel card,
+    Rating rating, {
+    required String userId,
+    ProfileModel? currentProfile,
+    void Function(ProfileModel updatedProfile)? onProfileUpdated,
+  }) async {
     // Trigger exit animation
     _exitAnim = rating == Rating.again ? 'left' : 'right';
     notifyListeners();
@@ -263,7 +298,7 @@ class StudyProvider extends ChangeNotifier {
 
     // Queued updates
     final now = DateTime.now().toIso8601String();
-    OfflineQueueService.instance.queuedWrite(
+    _enqueueWrite(
       QueuedOp(
         kind: OpKind.update,
         table: 'cards',
@@ -281,7 +316,7 @@ class StudyProvider extends ChangeNotifier {
       ),
     );
 
-    OfflineQueueService.instance.queuedWrite(
+    _enqueueWrite(
       QueuedOp(
         kind: OpKind.insert,
         table: 'reviews',
@@ -318,7 +353,7 @@ class StudyProvider extends ChangeNotifier {
 
     // If rating is "Again", re-queue card to end of session
     if (rating == Rating.again) {
-      _queue.add(card);
+      _queue.add(updatedCard);
     }
 
     _currentIndex += 1;
@@ -375,9 +410,30 @@ class StudyProvider extends ChangeNotifier {
       ),
     );
     OfflineQueueService.instance.flushQueue();
-    unawaited(
-      WidgetService.syncFromCardsAndStreak(cards: _queue, streak: newStreak),
-    );
+    unawaited(_syncWidget(newStreak));
+  }
+
+  /// Runs writes one after another (so a card's repeated updates never race)
+  /// without blocking the swipe animation on the network.
+  void _enqueueWrite(QueuedOp op) {
+    _writeChain = _writeChain.then((_) async {
+      try {
+        await OfflineQueueService.instance.queuedWrite(op);
+      } catch (e) {
+        debugPrint('Study write error: $e');
+      }
+    });
+  }
+
+  /// Widget numbers must reflect all of the user's cards, not just this
+  /// session's queue.
+  Future<void> _syncWidget(int streak) async {
+    try {
+      final all = await CacheService.instance.getCachedAllCards();
+      await WidgetService.syncFromCardsAndStreak(cards: all, streak: streak);
+    } catch (e) {
+      debugPrint('Widget sync error: $e');
+    }
   }
 
   void _resetTyping() {

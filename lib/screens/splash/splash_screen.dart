@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/app_colors.dart';
+import '../../core/constants/app_constants.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/decks_provider.dart';
 import '../../providers/cards_provider.dart';
@@ -281,7 +282,7 @@ class _SplashScreenState extends State<SplashScreen>
                     ),
                     const SizedBox(height: 14),
                     Text(
-                      'v1.0.0 • Offline Ready',
+                      'v${AppConstants.appVersion} • Offline Ready',
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w500,

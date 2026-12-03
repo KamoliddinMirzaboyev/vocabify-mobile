@@ -25,7 +25,7 @@ class AuthProvider extends ChangeNotifier {
   ProfileModel? get profile => _profile;
   bool get isLoading => _isLoading;
   bool get isPasswordRecovery => _isPasswordRecovery;
-  bool get isAuthenticated => _user != null;
+  bool get isAuthenticated => _user != null && _session != null;
 
   AuthProvider({Future<void>? coreInitialization})
     : _coreInitialization = coreInitialization ?? Future<void>.value() {
@@ -278,39 +278,38 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> deleteAccount() async {
+  /// Permanently deletes the account on the server. Returns `null` on success
+  /// or a user-facing error message. The user stays signed in on failure so
+  /// nothing is reported as deleted when it was not.
+  Future<String?> deleteAccount() async {
+    final deletingUserId = _user?.id;
+    if (deletingUserId == null) return 'Avval tizimga kiring';
+
     _isLoading = true;
     notifyListeners();
-    final deletingUserId = _user?.id;
-    ++_authGeneration;
     try {
-      if (deletingUserId != null) {
-        await SupabaseService.client.rpc('delete_user_account');
-      }
+      await SupabaseService.client.rpc('delete_user_account');
     } catch (e) {
       debugPrint('delete_user_account rpc error: $e');
-      try {
-        if (deletingUserId != null) {
-          await SupabaseService.client
-              .from('profiles')
-              .delete()
-              .eq('id', deletingUserId);
-        }
-      } catch (_) {}
-    } finally {
-      try {
-        await SupabaseService.client.auth.signOut();
-      } catch (_) {}
-      await CacheService.instance.clearUserCache(userId: deletingUserId);
-      _user = null;
-      _session = null;
-      _profile = null;
-      _isPasswordRecovery = false;
-      CacheService.instance.activateUser(null);
-      await OfflineQueueService.instance.activateUser(null);
       _isLoading = false;
       notifyListeners();
+      return 'Hisobni o\'chirib bo\'lmadi. Internetni tekshirib, qayta urinib ko\'ring';
     }
+
+    ++_authGeneration;
+    try {
+      await SupabaseService.client.auth.signOut();
+    } catch (_) {}
+    await CacheService.instance.clearUserCache(userId: deletingUserId);
+    _user = null;
+    _session = null;
+    _profile = null;
+    _isPasswordRecovery = false;
+    CacheService.instance.activateUser(null);
+    await OfflineQueueService.instance.activateUser(null);
+    _isLoading = false;
+    notifyListeners();
+    return null;
   }
 
   Future<bool> updateProfile({
@@ -318,6 +317,9 @@ class AuthProvider extends ChangeNotifier {
     required int dailyGoal,
   }) async {
     if (_user == null) return false;
+    if (dailyGoal < 1 || dailyGoal > 500) return false;
+
+    final previousProfile = _profile;
 
     // Optimistic local update
     if (_profile != null) {
@@ -330,7 +332,7 @@ class AuthProvider extends ChangeNotifier {
     }
 
     try {
-      await OfflineQueueService.instance.queuedWrite(
+      final ok = await OfflineQueueService.instance.queuedWrite(
         QueuedOp(
           kind: OpKind.update,
           table: 'profiles',
@@ -342,12 +344,24 @@ class AuthProvider extends ChangeNotifier {
           },
         ),
       );
+      if (!ok) {
+        await _restoreProfile(previousProfile);
+        return false;
+      }
       OfflineQueueService.instance.flushQueue();
       return true;
     } catch (e) {
       debugPrint('Error updating profile: $e');
+      await _restoreProfile(previousProfile);
       return false;
     }
+  }
+
+  Future<void> _restoreProfile(ProfileModel? previous) async {
+    if (previous == null) return;
+    _profile = previous;
+    await CacheService.instance.cacheProfile(previous);
+    notifyListeners();
   }
 
   void updateLocalProfile(ProfileModel updatedProfile) {

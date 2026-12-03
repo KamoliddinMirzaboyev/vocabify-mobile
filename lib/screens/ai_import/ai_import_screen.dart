@@ -336,6 +336,7 @@ class _AiImportScreenState extends State<AiImportScreen> {
         deckId: deckId,
         items: selected.map((e) => e.word.toImportMap()).toList(),
       );
+      if (count == 0) throw Exception('So\'zlar serverga saqlanmadi');
       decksProv.updateCardCount(deckId, count);
 
       if (!mounted) return;

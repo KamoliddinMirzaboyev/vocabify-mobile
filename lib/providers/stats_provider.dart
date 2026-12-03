@@ -134,16 +134,18 @@ class StatsProvider extends ChangeNotifier {
     try {
       final today = SrsAlgorithm.todayISO();
       final now = DateTime.now();
+      // Send explicit UTC instants: a local ISO string has no offset and the
+      // server would read it as UTC, shifting "today" by the user's offset.
       final startOfDay = DateTime(
         now.year,
         now.month,
         now.day,
-      ).toIso8601String();
+      ).toUtc().toIso8601String();
       final sevenDaysAgo = DateTime(
         now.year,
         now.month,
-        now.day,
-      ).subtract(const Duration(days: 6)).toIso8601String();
+        now.day - 6,
+      ).toUtc().toIso8601String();
 
       // Parallel data fetching with 4s timeout for optimal speed and reliability
       final results = await Future.wait<dynamic>([
@@ -216,7 +218,9 @@ class StatsProvider extends ChangeNotifier {
       for (final r in reviews7Data) {
         final reviewedAt = r['reviewed_at'] as String?;
         if (reviewedAt != null) {
-          final k = reviewedAt.substring(0, 10);
+          final parsed = DateTime.tryParse(reviewedAt)?.toLocal();
+          if (parsed == null) continue;
+          final k = dateFormat.format(parsed);
           if (buckets.containsKey(k)) {
             buckets[k] = (buckets[k] ?? 0) + 1;
           }

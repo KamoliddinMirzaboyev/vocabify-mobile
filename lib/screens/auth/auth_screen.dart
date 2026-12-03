@@ -39,9 +39,11 @@ class _AuthScreenState extends State<AuthScreen>
   }
 
   void _handleTabChanged() {
-    if (_tabController.indexIsChanging && _authError != null) {
-      setState(() => _authError = null);
-    }
+    // The forms are rebuilt for the selected tab (no fixed-height TabBarView,
+    // so validation errors and large fonts can never overflow).
+    setState(() {
+      if (_tabController.indexIsChanging) _authError = null;
+    });
   }
 
   void _clearAuthError() {
@@ -309,11 +311,11 @@ class _AuthScreenState extends State<AuthScreen>
                         ],
 
                         // Form Tab Views
-                        SizedBox(
-                          height: 308,
-                          child: TabBarView(
-                            controller: _tabController,
-                            children: [
+                        AnimatedSize(
+                          duration: const Duration(milliseconds: 220),
+                          curve: Curves.easeOutCubic,
+                          alignment: Alignment.topCenter,
+                          child: <Widget>[
                               // Sign In Form
                               Form(
                                 key: _signInFormKey,
@@ -378,7 +380,28 @@ class _AuthScreenState extends State<AuthScreen>
                                         return null;
                                       },
                                     ),
-                                    const Spacer(),
+                                    Align(
+                                      alignment: Alignment.centerRight,
+                                      child: TextButton(
+                                        onPressed: _isSubmitting
+                                            ? null
+                                            : _showForgotPasswordSheet,
+                                        style: TextButton.styleFrom(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 4,
+                                            vertical: 4,
+                                          ),
+                                          minimumSize: Size.zero,
+                                          tapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                        ),
+                                        child: const Text(
+                                          'Parolni unutdingizmi?',
+                                          style: TextStyle(fontSize: 13),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 16),
                                     ElevatedButton(
                                       onPressed: _isSubmitting
                                           ? null
@@ -480,7 +503,7 @@ class _AuthScreenState extends State<AuthScreen>
                                         return null;
                                       },
                                     ),
-                                    const Spacer(),
+                                    const SizedBox(height: 16),
                                     ElevatedButton(
                                       onPressed: _isSubmitting
                                           ? null
@@ -515,8 +538,7 @@ class _AuthScreenState extends State<AuthScreen>
                                   ],
                                 ),
                               ),
-                            ],
-                          ),
+                          ][_tabController.index],
                         ),
                       ],
                     ),
@@ -526,6 +548,249 @@ class _AuthScreenState extends State<AuthScreen>
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _ForgotPasswordSheet extends StatefulWidget {
+  final String initialEmail;
+
+  const _ForgotPasswordSheet({required this.initialEmail});
+
+  @override
+  State<_ForgotPasswordSheet> createState() => _ForgotPasswordSheetState();
+}
+
+class _ForgotPasswordSheetState extends State<_ForgotPasswordSheet> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _emailController;
+  bool _isSending = false;
+  bool _emailSent = false;
+  String? _errorText;
+
+  @override
+  void initState() {
+    super.initState();
+    _emailController = TextEditingController(text: widget.initialEmail);
+  }
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _sendResetLink() async {
+    if (_isSending) return;
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() {
+      _isSending = true;
+      _errorText = null;
+    });
+
+    final auth = context.read<AuthProvider>();
+    final error = await auth.resetPasswordForEmail(_emailController.text);
+
+    if (!mounted) return;
+    setState(() {
+      _isSending = false;
+      if (error != null) {
+        _errorText = error;
+      } else {
+        _emailSent = true;
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkCard : AppColors.lightCard,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      padding: EdgeInsets.fromLTRB(24, 16, 24, 24 + bottomInset),
+      child: SafeArea(
+        top: false,
+        child: _emailSent
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? AppColors.darkBorder
+                            : AppColors.lightBorder,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  const Icon(
+                    Icons.mark_email_read_outlined,
+                    size: 52,
+                    color: AppColors.success,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Tiklash havolasi yuborildi',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: isDark ? AppColors.darkText : AppColors.lightText,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    '${_emailController.text.trim()} manziliga parolni tiklash havolasi yuborildi. Emailingizdagi havolani bosing — ilova avtomatik ochilib yangi parol kiritish oynasini ko\'rsatadi.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.4,
+                      color: isDark
+                          ? AppColors.darkTextMuted
+                          : AppColors.lightTextMuted,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  ElevatedButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    style: ElevatedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                    child: const Text('Tushunarli'),
+                  ),
+                ],
+              )
+            : Form(
+                key: _formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? AppColors.darkBorder
+                              : AppColors.lightBorder,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Parolni tiklash',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: isDark
+                            ? AppColors.darkText
+                            : AppColors.lightText,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Ro\'yxatdan o\'tgan email manzilingizni kiriting. Sizga parolni yangilash havolasi yuboramiz.',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: isDark
+                            ? AppColors.darkTextMuted
+                            : AppColors.lightTextMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    if (_errorText != null) ...[
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.destructive.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: AppColors.destructive.withValues(alpha: 0.35),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.error_outline_rounded,
+                              color: AppColors.destructive,
+                              size: 18,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _errorText!,
+                                style: const TextStyle(
+                                  color: AppColors.destructive,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    TextFormField(
+                      controller: _emailController,
+                      keyboardType: TextInputType.emailAddress,
+                      autofocus: widget.initialEmail.isEmpty,
+                      onChanged: (_) {
+                        if (_errorText != null) {
+                          setState(() => _errorText = null);
+                        }
+                      },
+                      decoration: const InputDecoration(
+                        labelText: 'Email',
+                        hintText: 'siz@example.com',
+                        prefixIcon: Icon(Icons.email_outlined, size: 20),
+                      ),
+                      validator: (v) {
+                        if (v == null || v.trim().isEmpty) {
+                          return 'Email kiriting';
+                        }
+                        if (!v.contains('@')) {
+                          return 'Yaroqli email kiriting';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 18),
+                    ElevatedButton(
+                      onPressed: _isSending ? null : _sendResetLink,
+                      style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 15),
+                      ),
+                      child: _isSending
+                          ? const SizedBox(
+                              height: 20,
+                              width: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Text('Tiklash havolasini yuborish'),
+                    ),
+                  ],
+                ),
+              ),
       ),
     );
   }

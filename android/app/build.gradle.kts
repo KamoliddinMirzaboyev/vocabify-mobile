@@ -12,6 +12,21 @@ val keystorePropertiesFile = rootProject.file("key.properties")
 if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
+val hasReleaseKey = keystorePropertiesFile.exists() && keystorePropertiesFile.length() > 0
+
+// Never let a Play Store bundle be silently signed with the debug key.
+gradle.taskGraph.whenReady {
+    val uploadsToStore = allTasks.any {
+        it.project == project && it.name.startsWith("bundle") && it.name.endsWith("Release")
+    }
+    if (uploadsToStore && !hasReleaseKey) {
+        throw GradleException(
+            "android/key.properties is missing: refusing to build a release bundle " +
+                "signed with the debug key. Copy android/key.properties.example to " +
+                "android/key.properties and fill in your upload keystore."
+        )
+    }
+}
 
 android {
     namespace = "com.vocabify.vocabify_app"
@@ -43,7 +58,7 @@ android {
 
     buildTypes {
         release {
-            signingConfig = if (keystorePropertiesFile.exists() && keystorePropertiesFile.length() > 0) {
+            signingConfig = if (hasReleaseKey) {
                 signingConfigs.getByName("release")
             } else {
                 signingConfigs.getByName("debug")

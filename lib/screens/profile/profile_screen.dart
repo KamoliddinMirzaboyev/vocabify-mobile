@@ -11,7 +11,7 @@ import '../../providers/stats_provider.dart';
 import '../../providers/study_provider.dart';
 import '../../providers/quiz_provider.dart';
 import '../../providers/theme_provider.dart';
-import '../auth/auth_screen.dart';
+import '../../main.dart';
 import 'api_keys_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -59,8 +59,17 @@ class _ProfileScreenState extends State<ProfileScreen>
 
   Future<void> _handleSave() async {
     final name = _nameController.text.trim();
-    final goal = int.tryParse(_goalController.text.trim()) ?? 20;
-
+    final goal = int.tryParse(_goalController.text.trim());
+    if (goal == null || goal < 1 || goal > 500) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Kunlik maqsad 1 dan 500 gacha bo\'lishi kerak'),
+          backgroundColor: AppColors.destructive,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
     setState(() => _isSaving = true);
     final auth = context.read<AuthProvider>();
     final success = await auth.updateProfile(
@@ -133,10 +142,22 @@ class _ProfileScreenState extends State<ProfileScreen>
     );
 
     if (picked != null) {
-      await notifService.scheduleDailyReminder(
+      final scheduled = await notifService.scheduleDailyReminder(
         hour: picked.hour,
         minute: picked.minute,
       );
+      if (context.mounted && !scheduled) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text(
+              'Bildirishnoma ruxsati berilmagan. Sozlamalardan ruxsat bering.',
+            ),
+            backgroundColor: AppColors.warning,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
       if (context.mounted) {
         final formattedTime =
             '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
@@ -173,7 +194,7 @@ class _ProfileScreenState extends State<ProfileScreen>
               await context.read<AuthProvider>().signOut();
               if (mounted) {
                 Navigator.of(context).pushAndRemoveUntil(
-                  MaterialPageRoute(builder: (_) => const AuthScreen()),
+                  MaterialPageRoute(builder: (_) => const AuthGate()),
                   (route) => false,
                 );
               }
@@ -211,25 +232,38 @@ class _ProfileScreenState extends State<ProfileScreen>
           ElevatedButton(
             onPressed: () async {
               Navigator.pop(ctx);
+              final messenger = ScaffoldMessenger.of(context);
+              final auth = context.read<AuthProvider>();
+              final error = await auth.deleteAccount();
+              if (!mounted) return;
+              if (error != null) {
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: Text(error),
+                    backgroundColor: AppColors.destructive,
+                    behavior: SnackBarBehavior.floating,
+                  ),
+                );
+                return;
+              }
               context.read<DecksProvider>().clear();
               context.read<CardsProvider>().clear();
               context.read<StatsProvider>().clear();
               context.read<StudyProvider>().clear();
               context.read<QuizProvider>().clear();
-              await context.read<AuthProvider>().deleteAccount();
-              if (mounted) {
-                Navigator.of(context).pushAndRemoveUntil(
-                  MaterialPageRoute(builder: (_) => const AuthScreen()),
-                  (route) => false,
-                );
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Hisobingiz va ma\'lumotlaringiz butunlay o\'chirildi.'),
-                    backgroundColor: AppColors.destructive,
-                    behavior: SnackBarBehavior.floating,
+              Navigator.of(context).pushAndRemoveUntil(
+                MaterialPageRoute(builder: (_) => const AuthGate()),
+                (route) => false,
+              );
+              messenger.showSnackBar(
+                const SnackBar(
+                  content: Text(
+                    'Hisobingiz va ma\'lumotlaringiz butunlay o\'chirildi.',
                   ),
-                );
-              }
+                  backgroundColor: AppColors.destructive,
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.destructive,
@@ -832,12 +866,24 @@ class _ProfileScreenState extends State<ProfileScreen>
                                 activeTrackColor: AppColors.brand,
                                 onChanged: (val) async {
                                   if (val) {
-                                    await NotificationService.instance
+                                    final scheduled = await NotificationService
+                                        .instance
                                         .scheduleDailyReminder(
                                           hour: notifTime.hour,
                                           minute: notifTime.minute,
                                         );
-                                    if (context.mounted) {
+                                    if (context.mounted && !scheduled) {
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        SnackBar(
+            content: const Text(
+              'Bildirishnoma ruxsati berilmagan. Sozlamalardan ruxsat bering.',
+            ),
+            backgroundColor: AppColors.warning,
+            behavior: SnackBarBehavior.floating,
+          ),
+                                      );
+                                    } else if (context.mounted) {
                                       ScaffoldMessenger.of(
                                         context,
                                       ).showSnackBar(

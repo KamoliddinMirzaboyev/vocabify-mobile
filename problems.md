@@ -1,5 +1,13 @@
 # Vocabify Mobile — Loyiha Auditi va Muammolar Ro'yxati (`problems.md`)
 
+> ## Holat (tekshiruv va tuzatishlardan keyin)
+>
+> Har bir band kodga qarab qayta tekshirildi. **Tuzatildi:** 1.1, 1.2, 1.3, 1.4, 1.5 (3-qism), 2.2, 2.4 (kesh bilan birlashtirish), 3.1, 3.2 (registrsiz solishtirish), 3.3, 3.4 (bo'sh misol gap), 3.5, 3.6, 4.1 (Battle butunlay olib tashlandi, hujjatlar yangilandi), 4.2, 4.3, 5.1, 5.2 (release imzosi, versiya).
+>
+> **Noto'g'ri yoki eskirgan da'volar:** 1.5 dagi `signUp()` holati (sessiya yo'q bo'lsa funksiya foydalanuvchini o'rnatmasdan xabar qaytaradi); `AuthScreen` dagi `pushReplacement` (`AuthGate` tekshiruvi bilan himoyalangan); 3.5 dagi balandlik 280 emas 308 edi; `android/key.properties.example` aslida mavjud.
+>
+> **Ataylab o'zgartirilmadi:** 2.1 (`cardCount` ni qo'lda yangilash: arxitektura qarori, hozir barcha yo'llar yangilaydi), 2.3 (`signed_out` keshini o'qish zararsiz), 2.4 dagi `limit(100)` (bitta sessiya hajmi sifatida qoldirildi), 3.4 da qo'shimcha maydonlarni forma ichida tahrirlash (yangi funksiya), iOS WidgetKit (yangi funksiya).
+
 **Tekshirilgan sana:** 2026-12-03  
 **Loyiha:** `vocabify_app` (`1.0.5+6`)  
 **Tekshiruv holati:**

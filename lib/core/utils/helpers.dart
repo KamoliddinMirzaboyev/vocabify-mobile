@@ -1,6 +1,13 @@
 import 'dart:math';
 
 class AppHelpers {
+  /// Shows a pronunciation wrapped in exactly one pair of slashes, whether or
+  /// not the stored value already contains them (AI results usually do).
+  static String formatPronunciation(String value) {
+    final core = value.trim().replaceAll(RegExp(r'^/+|/+$'), '').trim();
+    return '/$core/';
+  }
+
   static String normalizeAnswer(String value) {
     return value
         .toLowerCase()

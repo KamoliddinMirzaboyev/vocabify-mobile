@@ -1,6 +1,9 @@
 class AppConstants {
   static const String appName = 'Vocabify';
 
+  /// Keep in sync with `version:` in pubspec.yaml (a test enforces this).
+  static const String appVersion = '1.0.5';
+
   // Supabase Configuration
   static const String supabaseUrl = 'https://iqribysjojmpjjctjlbf.supabase.co';
   static const String supabaseAnonKey =

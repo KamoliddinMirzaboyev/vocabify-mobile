@@ -123,6 +123,7 @@ class CardModel {
     int? totalReviews,
     int? correctReviews,
     DateTime? updatedAt,
+    bool clearExampleSentence = false,
   }) {
     return CardModel(
       id: id,
@@ -134,7 +135,9 @@ class CardModel {
       definition: definition ?? this.definition,
       synonyms: synonyms ?? this.synonyms,
       antonyms: antonyms ?? this.antonyms,
-      exampleSentence: exampleSentence ?? this.exampleSentence,
+      exampleSentence: clearExampleSentence
+          ? null
+          : (exampleSentence ?? this.exampleSentence),
       mySentence: mySentence ?? this.mySentence,
       imageUrl: imageUrl,
       easeFactor: easeFactor ?? this.easeFactor,

@@ -112,6 +112,8 @@ class DecksProvider extends ChangeNotifier {
   }) async {
     final id = const Uuid().v4();
     final now = DateTime.now();
+    name = name.trim();
+    if (name.isEmpty || name.length > 120) return null;
 
     final newDeck = DeckModel(
       id: id,
@@ -131,13 +133,20 @@ class DecksProvider extends ChangeNotifier {
     await CacheService.instance.cacheDecks(_decks);
 
     try {
-      await OfflineQueueService.instance.queuedWrite(
+      final ok = await OfflineQueueService.instance.queuedWrite(
         QueuedOp(
           kind: OpKind.insert,
           table: 'decks',
           rows: [newDeck.toDbMap()],
         ),
       );
+      if (!ok) {
+        // The server permanently rejected it: undo the optimistic add.
+        _decks = _decks.where((d) => d.id != id).toList();
+        notifyListeners();
+        await CacheService.instance.cacheDecks(_decks);
+        return null;
+      }
       OfflineQueueService.instance.flushQueue();
       return newDeck;
     } catch (e) {

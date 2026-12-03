@@ -167,7 +167,9 @@ class NotificationService {
     );
   }
 
-  Future<void> scheduleDailyReminder({
+  /// Returns `true` when the reminder was scheduled, `false` when the
+  /// notification permission was refused or scheduling failed.
+  Future<bool> scheduleDailyReminder({
     required int hour,
     required int minute,
   }) async {
@@ -178,11 +180,13 @@ class NotificationService {
         enabledNotifier.value = false;
         final prefs = await SharedPreferences.getInstance();
         await prefs.setBool(_prefKeyEnabled, false);
-        return;
+        return false;
       }
       await _schedule(hour: hour, minute: minute);
+      return true;
     } catch (e) {
       debugPrint('Error scheduling daily reminder: $e');
+      return false;
     }
   }
 
