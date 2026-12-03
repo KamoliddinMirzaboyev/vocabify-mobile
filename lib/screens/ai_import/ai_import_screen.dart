@@ -13,6 +13,7 @@ import '../../core/services/api_key_store.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/cards_provider.dart';
 import '../../providers/decks_provider.dart';
+import '../../widgets/app_bottom_sheet.dart';
 import '../profile/api_keys_screen.dart';
 
 const _newDeckId = '__new_deck__';
@@ -121,26 +122,15 @@ class _AiImportScreenState extends State<AiImportScreen> {
   // --------------------------------------------------------------- image
 
   Future<void> _showSettingsDialog({required String what}) async {
-    final open = await showDialog<bool>(
+    final open = await showConfirmBottomSheet(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('$what ruxsati kerak'),
-        content: Text(
+      title: '$what ruxsati kerak',
+      message:
           '$what ruxsati berilmagan. Rasmga olish uchun sozlamalarda ruxsat bering.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Bekor qilish'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Sozlamalarni ochish'),
-          ),
-        ],
-      ),
+      confirmLabel: 'Sozlamalar',
+      icon: Icons.settings_outlined,
     );
-    if (open == true) await openAppSettings();
+    if (open) await openAppSettings();
   }
 
   /// Android needs an explicit runtime request. On iOS image_picker shows the
@@ -199,31 +189,69 @@ class _AiImportScreenState extends State<AiImportScreen> {
   }
 
   void _showImageSourceSheet() {
-    showModalBottomSheet(
+    showAppBottomSheet<void>(
       context: context,
-      showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.photo_camera_rounded),
-              title: const Text('Kamera'),
-              onTap: () {
-                Navigator.pop(ctx);
-                _pickImage(ImageSource.camera);
-              },
+      builder: (ctx) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Rasm manbasini tanlang',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 14),
+          ListTile(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
             ),
-            ListTile(
-              leading: const Icon(Icons.photo_library_rounded),
-              title: const Text('Galereya'),
-              onTap: () {
-                Navigator.pop(ctx);
-                _pickImage(ImageSource.gallery);
-              },
+            leading: Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: AppColors.brandDark.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(
+                Icons.photo_camera_rounded,
+                color: AppColors.brandDark,
+              ),
             ),
-          ],
-        ),
+            title: const Text(
+              'Kamera',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
+            subtitle: const Text('Yangi suratga olish'),
+            onTap: () {
+              Navigator.pop(ctx);
+              _pickImage(ImageSource.camera);
+            },
+          ),
+          const SizedBox(height: 6),
+          ListTile(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+            leading: Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: AppColors.success.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(
+                Icons.photo_library_rounded,
+                color: AppColors.success,
+              ),
+            ),
+            title: const Text(
+              'Galereya',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
+            subtitle: const Text('Qurilmadan rasm tanlash'),
+            onTap: () {
+              Navigator.pop(ctx);
+              _pickImage(ImageSource.gallery);
+            },
+          ),
+        ],
       ),
     );
   }

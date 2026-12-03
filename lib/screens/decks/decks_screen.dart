@@ -8,6 +8,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/decks_provider.dart';
 import '../../providers/cards_provider.dart';
 import '../../widgets/skeleton/app_skeleton.dart';
+import '../../widgets/motion_widgets.dart';
 import '../../widgets/custom_study_modal.dart';
 import '../ai_import/ai_import_screen.dart';
 import '../bulk_import/bulk_import_screen.dart';
@@ -395,15 +396,25 @@ class _DecksScreenState extends State<DecksScreen>
                 separatorBuilder: (context, index) =>
                     const SizedBox(height: 12),
                 itemBuilder: (context, index) {
+                  final delayMs = (index * 40).clamp(0, 220);
                   if (allCards.isNotEmpty) {
                     if (index == 0) {
-                      return _buildGlobalMixBanner(context, allCards, isDark);
+                      return MotionFadeSlide(
+                        delay: Duration.zero,
+                        child: _buildGlobalMixBanner(context, allCards, isDark),
+                      );
                     }
                     final deck = decks[index - 1];
-                    return _buildDeckCard(context, deck);
+                    return MotionFadeSlide(
+                      delay: Duration(milliseconds: delayMs),
+                      child: _buildDeckCard(context, deck),
+                    );
                   }
                   final deck = decks[index];
-                  return _buildDeckCard(context, deck);
+                  return MotionFadeSlide(
+                    delay: Duration(milliseconds: delayMs),
+                    child: _buildDeckCard(context, deck),
+                  );
                 },
               ),
             ),
@@ -537,12 +548,19 @@ class _DecksScreenState extends State<DecksScreen>
               width: 50,
               height: 50,
               decoration: BoxDecoration(
-                color: color,
+                gradient: LinearGradient(
+                  colors: [
+                    Color.lerp(color, Colors.white, 0.16)!,
+                    color,
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
                 borderRadius: BorderRadius.circular(14),
                 boxShadow: [
                   BoxShadow(
-                    color: color.withValues(alpha: 0.4),
-                    blurRadius: 6,
+                    color: color.withValues(alpha: 0.22),
+                    blurRadius: 8,
                     offset: const Offset(0, 3),
                   ),
                 ],

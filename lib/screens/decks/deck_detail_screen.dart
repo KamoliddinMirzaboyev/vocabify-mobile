@@ -10,6 +10,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/decks_provider.dart';
 import '../../providers/cards_provider.dart';
 import '../../widgets/skeleton/app_skeleton.dart';
+import '../../widgets/app_bottom_sheet.dart';
 import '../study/study_screen.dart';
 import '../quiz/quiz_setup_screen.dart';
 import '../ai_import/ai_import_screen.dart';
@@ -44,84 +45,56 @@ class _DeckDetailScreenState extends State<DeckDetailScreen> {
     super.dispose();
   }
 
-  void _confirmDeleteDeck(BuildContext context, DeckModel deck) {
+  Future<void> _confirmDeleteDeck(BuildContext context, DeckModel deck) async {
     final nav = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final decksProv = context.read<DecksProvider>();
     final cardsProv = context.read<CardsProvider>();
     final userId = context.read<AuthProvider>().user?.id;
 
-    showDialog(
+    final confirmed = await showConfirmBottomSheet(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('To\'plam o\'chirilsinmi?'),
-        content: const Text(
+      title: 'To\'plam o\'chirilsinmi?',
+      message:
           'Barcha so\'zlar ham o\'chiriladi. Bu amalni qaytarib bo\'lmaydi.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Bekor qilish'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              if (userId != null) {
-                await decksProv.deleteDeck(deck.id, userId);
-                await cardsProv.removeCardsForDeck(deck.id);
-              }
-              if (ctx.mounted) {
-                Navigator.pop(ctx);
-              }
-              if (mounted) {
-                nav.pop(); // Go back to decks list
-                messenger.showSnackBar(
-                  const SnackBar(
-                    content: Text('To\'plam o\'chirildi'),
-                    backgroundColor: AppColors.destructive,
-                  ),
-                );
-              }
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.destructive,
-            ),
-            child: const Text('O\'chirish'),
-          ),
-        ],
-      ),
+      confirmLabel: 'O\'chirish',
+      icon: Icons.delete_outline_rounded,
+      isDestructive: true,
     );
+    if (!confirmed) return;
+    if (userId != null) {
+      await decksProv.deleteDeck(deck.id, userId);
+      await cardsProv.removeCardsForDeck(deck.id);
+    }
+    if (mounted) {
+      nav.pop(); // Go back to decks list
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('To\'plam o\'chirildi'),
+          backgroundColor: AppColors.destructive,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
-  void _confirmDeleteCard(BuildContext context, CardModel card) {
+  Future<void> _confirmDeleteCard(BuildContext context, CardModel card) async {
     final cardsProv = context.read<CardsProvider>();
     final decksProv = context.read<DecksProvider>();
 
-    showDialog(
+    final confirmed = await showConfirmBottomSheet(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('So\'zni o\'chirish?'),
-        content: Text('"${card.word}" so\'zi butunlay o\'chiriladi.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Bekor qilish'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              await cardsProv.deleteCard(card.id, widget.deckId);
-              if (ctx.mounted) {
-                decksProv.updateCardCount(widget.deckId, -1);
-                Navigator.pop(ctx);
-              }
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.destructive,
-            ),
-            child: const Text('O\'chirish'),
-          ),
-        ],
-      ),
+      title: 'So\'zni o\'chirish?',
+      message: '"${card.word}" so\'zi butunlay o\'chiriladi.',
+      confirmLabel: 'O\'chirish',
+      icon: Icons.delete_outline_rounded,
+      isDestructive: true,
     );
+    if (!confirmed) return;
+    await cardsProv.deleteCard(card.id, widget.deckId);
+    if (mounted) {
+      decksProv.updateCardCount(widget.deckId, -1);
+    }
   }
 
   void _startListenAndLearn(List<CardModel> cards) {

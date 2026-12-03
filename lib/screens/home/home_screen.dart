@@ -7,6 +7,7 @@ import '../../providers/decks_provider.dart';
 import '../../providers/cards_provider.dart';
 import '../../providers/stats_provider.dart';
 import '../../widgets/skeleton/app_skeleton.dart';
+import '../../widgets/motion_widgets.dart';
 import '../study/study_screen.dart';
 import '../decks/decks_screen.dart';
 import '../decks/deck_detail_screen.dart';
@@ -97,25 +98,27 @@ class _HomeScreenState extends State<HomeScreen>
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // 1. Streak & Goal Hero Card
-              Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: isDark
-                        ? [const Color(0xFF1E3A5F), const Color(0xFF14243B)]
-                        : [AppColors.brand, const Color(0xFF283B60)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(24),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.brand.withValues(alpha: 0.3),
-                      blurRadius: 16,
-                      offset: const Offset(0, 8),
+              MotionFadeSlide(
+                delay: Duration.zero,
+                child: Container(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: isDark
+                          ? [const Color(0xFF1F3E68), const Color(0xFF152946)]
+                          : [AppColors.brand, const Color(0xFF2B5288)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
                     ),
-                  ],
-                ),
-                padding: const EdgeInsets.all(20),
+                    borderRadius: BorderRadius.circular(24),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.brand.withValues(alpha: 0.18),
+                        blurRadius: 16,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                  padding: const EdgeInsets.all(20),
                 child: Column(
                   children: [
                     Row(
@@ -132,7 +135,7 @@ class _HomeScreenState extends State<HomeScreen>
                               ),
                               child: const Icon(
                                 Icons.local_fire_department_rounded,
-                                color: Color(0xFFFF9E0B),
+                                color: AppColors.accent,
                                 size: 30,
                               ),
                             ),
@@ -232,10 +235,13 @@ class _HomeScreenState extends State<HomeScreen>
                   ],
                 ),
               ),
+              ),
               const SizedBox(height: 16),
 
               // 2. Action Buttons (Takrorlash & Yozib yodlash)
-              Row(
+              MotionFadeSlide(
+                delay: const Duration(milliseconds: 60),
+                child: Row(
                 children: [
                   Expanded(
                     child: InkWell(
@@ -256,9 +262,9 @@ class _HomeScreenState extends State<HomeScreen>
                           borderRadius: BorderRadius.circular(20),
                           boxShadow: [
                             BoxShadow(
-                              color: AppColors.brand.withValues(alpha: 0.2),
-                              blurRadius: 10,
-                              offset: const Offset(0, 4),
+                              color: AppColors.brand.withValues(alpha: 0.12),
+                              blurRadius: 8,
+                              offset: const Offset(0, 3),
                             ),
                           ],
                         ),
@@ -337,10 +343,13 @@ class _HomeScreenState extends State<HomeScreen>
                   ),
                 ],
               ),
+              ),
               const SizedBox(height: 14),
 
               // 2.5 Aralash Sinov (Global Random Mix)
-              InkWell(
+              MotionFadeSlide(
+                delay: const Duration(milliseconds: 110),
+                child: InkWell(
                 onTap: allCards.isNotEmpty
                     ? () => CustomStudyModal.show(
                           context,
@@ -364,12 +373,12 @@ class _HomeScreenState extends State<HomeScreen>
                     gradient: LinearGradient(
                       colors: isDark
                           ? [
-                              const Color(0xFF1E2D4A),
-                              const Color(0xFF162238),
+                              const Color(0xFF244370),
+                              const Color(0xFF172C4B),
                             ]
                           : [
-                              const Color(0xFF283B60),
-                              const Color(0xFF1E2D4A),
+                              const Color(0xFF2B5288),
+                              AppColors.brand,
                             ],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
@@ -377,9 +386,9 @@ class _HomeScreenState extends State<HomeScreen>
                     borderRadius: BorderRadius.circular(20),
                     boxShadow: [
                       BoxShadow(
-                        color: AppColors.brand.withValues(alpha: 0.25),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
+                        color: AppColors.brand.withValues(alpha: 0.12),
+                        blurRadius: 8,
+                        offset: const Offset(0, 3),
                       ),
                     ],
                   ),
@@ -454,10 +463,15 @@ class _HomeScreenState extends State<HomeScreen>
                   ),
                 ),
               ),
+              ),
               const SizedBox(height: 16),
 
               // 3. Mini Stats Grid
-              Row(
+              MotionFadeSlide(
+                delay: const Duration(milliseconds: 160),
+                child: Column(
+                  children: [
+                    Row(
                 children: [
                   Expanded(
                     child: _buildHomeStat(
@@ -487,7 +501,7 @@ class _HomeScreenState extends State<HomeScreen>
                     child: _buildHomeStat(
                       context,
                       icon: Icons.emoji_events_rounded,
-                      iconColor: const Color(0xFFF59E0B),
+                      iconColor: AppColors.accent,
                       label: 'Mustahkam',
                       value: '$mastered so\'z',
                     ),
@@ -504,10 +518,15 @@ class _HomeScreenState extends State<HomeScreen>
                   ),
                 ],
               ),
+                  ],
+                ),
+              ),
               const SizedBox(height: 18),
 
               // 4. Decks Preview Card
-              Container(
+              MotionFadeSlide(
+                delay: const Duration(milliseconds: 210),
+                child: Container(
                 decoration: BoxDecoration(
                   color: isDark ? AppColors.darkCard : Colors.white,
                   borderRadius: BorderRadius.circular(24),
@@ -737,6 +756,7 @@ class _HomeScreenState extends State<HomeScreen>
                     ),
                   ],
                 ),
+              ),
               ),
               const SizedBox(height: 24),
             ],

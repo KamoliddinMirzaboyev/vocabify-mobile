@@ -1,25 +1,62 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'app_colors.dart';
 
+class _SmoothPageTransitionsBuilder extends PageTransitionsBuilder {
+  const _SmoothPageTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final curve = CurvedAnimation(
+      parent: animation,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
+    final slide = Tween<Offset>(
+      begin: const Offset(0.05, 0),
+      end: Offset.zero,
+    ).animate(curve);
+
+    return FadeTransition(
+      opacity: curve,
+      child: SlideTransition(
+        position: slide,
+        child: RepaintBoundary(child: child),
+      ),
+    );
+  }
+}
+
 class AppTheme {
-  static ThemeData get lightTheme {
+  static const _pageTransitionsTheme = PageTransitionsTheme(
+    builders: {
+      TargetPlatform.android: _SmoothPageTransitionsBuilder(),
+      TargetPlatform.iOS: _SmoothPageTransitionsBuilder(),
+      TargetPlatform.macOS: _SmoothPageTransitionsBuilder(),
+      TargetPlatform.windows: _SmoothPageTransitionsBuilder(),
+      TargetPlatform.linux: _SmoothPageTransitionsBuilder(),
+    },
+  );
+
+  static ThemeData? _cachedLightTheme;
+  static ThemeData? _cachedDarkTheme;
+
+  static ThemeData get lightTheme => _cachedLightTheme ??= _buildLightTheme();
+
+  static ThemeData _buildLightTheme() {
     final textTheme = GoogleFonts.interTextTheme();
 
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
-      pageTransitionsTheme: const PageTransitionsTheme(
-        builders: {
-          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
-          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
-          TargetPlatform.windows: CupertinoPageTransitionsBuilder(),
-          TargetPlatform.linux: CupertinoPageTransitionsBuilder(),
-        },
-      ),
+      pageTransitionsTheme: _pageTransitionsTheme,
       primaryColor: AppColors.brand,
       scaffoldBackgroundColor: AppColors.lightBg,
       cardColor: AppColors.lightCard,
@@ -40,6 +77,8 @@ class AppTheme {
       appBarTheme: AppBarTheme(
         backgroundColor: AppColors.lightBg,
         foregroundColor: AppColors.lightText,
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
         elevation: 0,
         centerTitle: false,
         titleTextStyle: GoogleFonts.inter(
@@ -112,21 +151,15 @@ class AppTheme {
     );
   }
 
-  static ThemeData get darkTheme {
+  static ThemeData get darkTheme => _cachedDarkTheme ??= _buildDarkTheme();
+
+  static ThemeData _buildDarkTheme() {
     final textTheme = GoogleFonts.interTextTheme(ThemeData.dark().textTheme);
 
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
-      pageTransitionsTheme: const PageTransitionsTheme(
-        builders: {
-          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
-          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
-          TargetPlatform.windows: CupertinoPageTransitionsBuilder(),
-          TargetPlatform.linux: CupertinoPageTransitionsBuilder(),
-        },
-      ),
+      pageTransitionsTheme: _pageTransitionsTheme,
       primaryColor: AppColors.brandDark,
       scaffoldBackgroundColor: AppColors.darkBg,
       cardColor: AppColors.darkCard,
@@ -147,6 +180,8 @@ class AppTheme {
       appBarTheme: AppBarTheme(
         backgroundColor: AppColors.darkBg,
         foregroundColor: AppColors.darkText,
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
         elevation: 0,
         centerTitle: false,
         titleTextStyle: GoogleFonts.inter(

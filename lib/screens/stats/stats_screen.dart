@@ -8,6 +8,7 @@ import '../../models/stats_data_model.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/stats_provider.dart';
 import '../../widgets/skeleton/app_skeleton.dart';
+import '../../widgets/motion_widgets.dart';
 
 class StatsScreen extends StatefulWidget {
   const StatsScreen({super.key});
@@ -94,61 +95,71 @@ class _StatsScreenState extends State<StatsScreen>
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // 1. Streak Banner & Overview
-              _buildStreakBanner(stats, isDark),
+              MotionFadeSlide(
+                delay: Duration.zero,
+                child: _buildStreakBanner(stats, isDark),
+              ),
               const SizedBox(height: 14),
 
               // 2. Top Stats 2x2 Grid (Streak, Total, Mastered, Accuracy)
-              Row(
-                children: [
-                  Expanded(
-                    child: _buildTopStat(
-                      icon: Icons.local_fire_department_rounded,
-                      iconColor: const Color(0xFFF97316),
-                      label: 'Joriy streak',
-                      value: '${stats.streak} kun',
-                      subtitle: 'Rekord: ${stats.longest} kun',
-                      isDark: isDark,
+              MotionFadeSlide(
+                delay: const Duration(milliseconds: 60),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildTopStat(
+                            icon: Icons.local_fire_department_rounded,
+                            iconColor: AppColors.warning,
+                            label: 'Joriy streak',
+                            value: '${stats.streak} kun',
+                            subtitle: 'Rekord: ${stats.longest} kun',
+                            isDark: isDark,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _buildTopStat(
+                            icon: Icons.library_books_rounded,
+                            iconColor: AppColors.brandDark,
+                            label: 'Barcha so\'zlar',
+                            value: '${stats.totalCards} ta',
+                            subtitle: 'Lug\'at hajmi',
+                            isDark: isDark,
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _buildTopStat(
-                      icon: Icons.library_books_rounded,
-                      iconColor: AppColors.brandDark,
-                      label: 'Barcha so\'zlar',
-                      value: '${stats.totalCards} ta',
-                      subtitle: 'Lug\'at hajmi',
-                      isDark: isDark,
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildTopStat(
+                            icon: Icons.verified_rounded,
+                            iconColor: AppColors.success,
+                            label: 'Yodlangan',
+                            value: '${stats.mastered} ta',
+                            subtitle:
+                                '${((stats.mastered / activeCards) * 100).round()}% mustahkam',
+                            isDark: isDark,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _buildTopStat(
+                            icon: Icons.gps_fixed_rounded,
+                            iconColor: const Color(0xFF7C6CF0),
+                            label: 'Aniqlik',
+                            value: '${stats.accuracy}%',
+                            subtitle: '$correctPercentage% to\'g\'ri',
+                            isDark: isDark,
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: _buildTopStat(
-                      icon: Icons.verified_rounded,
-                      iconColor: AppColors.success,
-                      label: 'Yodlangan',
-                      value: '${stats.mastered} ta',
-                      subtitle:
-                          '${((stats.mastered / activeCards) * 100).round()}% mustahkam',
-                      isDark: isDark,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _buildTopStat(
-                      icon: Icons.gps_fixed_rounded,
-                      iconColor: const Color(0xFF6366F1),
-                      label: 'Aniqlik',
-                      value: '${stats.accuracy}%',
-                      subtitle: '$correctPercentage% to\'g\'ri',
-                      isDark: isDark,
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
               const SizedBox(height: 16),
 
@@ -732,7 +743,7 @@ class _StatsScreenState extends State<StatsScreen>
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: hasReviewedToday
-              ? [const Color(0xFFF97316), const Color(0xFFEA580C)]
+              ? [const Color(0xFFF5A623), const Color(0xFFEB7A28)]
               : [
                   isDark ? AppColors.darkCard : Colors.white,
                   isDark ? AppColors.darkSecondary : const Color(0xFFF1F5F9),
@@ -749,7 +760,7 @@ class _StatsScreenState extends State<StatsScreen>
         boxShadow: hasReviewedToday
             ? [
                 BoxShadow(
-                  color: const Color(0xFFF97316).withValues(alpha: 0.35),
+                  color: const Color(0xFFF5A623).withValues(alpha: 0.22),
                   blurRadius: 12,
                   offset: const Offset(0, 4),
                 ),
@@ -762,14 +773,14 @@ class _StatsScreenState extends State<StatsScreen>
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
               color: hasReviewedToday
-                  ? Colors.white.withValues(alpha: 0.2)
-                  : const Color(0xFFF97316).withValues(alpha: 0.12),
+                  ? Colors.white.withValues(alpha: 0.22)
+                  : AppColors.warning.withValues(alpha: 0.14),
               shape: BoxShape.circle,
             ),
             child: Icon(
               Icons.local_fire_department_rounded,
               size: 26,
-              color: hasReviewedToday ? Colors.white : const Color(0xFFF97316),
+              color: hasReviewedToday ? Colors.white : AppColors.warning,
             ),
           ),
           const SizedBox(width: 14),

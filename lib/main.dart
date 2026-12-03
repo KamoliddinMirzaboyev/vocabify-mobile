@@ -124,8 +124,10 @@ class AuthGate extends StatelessWidget {
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
 
+    Widget screen;
     if (auth.isLoading) {
-      return Scaffold(
+      screen = Scaffold(
+        key: const ValueKey('auth_loading'),
         body: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -153,22 +155,25 @@ class AuthGate extends StatelessWidget {
           ),
         ),
       );
-    }
-
-    if (auth.isPasswordRecovery) {
+    } else if (auth.isPasswordRecovery) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final nav = appNavigatorKey.currentState;
         if (nav != null && nav.canPop()) {
           nav.popUntil((route) => route.isFirst);
         }
       });
-      return const ResetPasswordScreen();
+      screen = const ResetPasswordScreen(key: ValueKey('reset_password'));
+    } else if (auth.isAuthenticated) {
+      screen = const MainNavigationScreen(key: ValueKey('main_nav'));
+    } else {
+      screen = const AuthScreen(key: ValueKey('auth_screen'));
     }
 
-    if (auth.isAuthenticated) {
-      return const MainNavigationScreen();
-    }
-
-    return const AuthScreen();
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 260),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      child: screen,
+    );
   }
 }
