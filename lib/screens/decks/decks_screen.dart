@@ -9,6 +9,7 @@ import '../../providers/decks_provider.dart';
 import '../../providers/cards_provider.dart';
 import '../../widgets/skeleton/app_skeleton.dart';
 import '../../widgets/custom_study_modal.dart';
+import '../ai_import/ai_import_screen.dart';
 import '../bulk_import/bulk_import_screen.dart';
 import 'deck_detail_screen.dart';
 
@@ -288,20 +289,25 @@ class _DecksScreenState extends State<DecksScreen>
                     )
                 : null,
           ),
-          TextButton.icon(
+          IconButton(
+            icon: const Icon(Icons.auto_awesome_rounded),
+            tooltip: 'AI bilan so\'z qo\'shish',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const AiImportScreen()),
+              );
+            },
+          ),
+          IconButton(
+            icon: const Icon(Icons.file_upload_outlined),
+            tooltip: 'JSON import',
             onPressed: () {
               Navigator.push(
                 context,
                 MaterialPageRoute(builder: (_) => const BulkImportScreen()),
               );
             },
-            icon: const Icon(Icons.file_upload_outlined, size: 18),
-            label: const Text('JSON import'),
-            style: TextButton.styleFrom(
-              foregroundColor: isDark
-                  ? AppColors.darkText
-                  : AppColors.lightText,
-            ),
           ),
           IconButton(
             icon: const Icon(Icons.add_rounded),

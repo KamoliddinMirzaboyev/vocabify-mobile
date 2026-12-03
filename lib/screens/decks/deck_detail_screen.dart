@@ -13,6 +13,7 @@ import '../../providers/cards_provider.dart';
 import '../../widgets/skeleton/app_skeleton.dart';
 import '../study/study_screen.dart';
 import '../quiz/quiz_setup_screen.dart';
+import '../ai_import/ai_import_screen.dart';
 import 'card_form_screen.dart';
 import '../../widgets/custom_study_modal.dart';
 
@@ -215,6 +216,16 @@ class _DeckDetailScreenState extends State<DeckDetailScreen> {
                       cards: cards,
                     )
                 : null,
+          ),
+          IconButton(
+            icon: const Icon(Icons.auto_awesome_rounded),
+            tooltip: 'AI bilan so\'z qo\'shish',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => AiImportScreen(initialDeckId: widget.deckId),
+              ),
+            ),
           ),
           IconButton(
             icon: const Icon(Icons.file_upload_outlined),

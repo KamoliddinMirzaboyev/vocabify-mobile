@@ -49,12 +49,12 @@ Vocabify PWA ilovasining to'liq 1:1 formatda Flutterda yaratilgan zamonaviy mobi
 - O'zlashtirish bosqichlari (Yangi, O'rganilmoqda, Mustahkam)
 - Baholash taqsimoti (Yana, Qiyin, Yaxshi, Oson)
 
-### 7. ⚔️ Asinxron Word Battle
-- Bir xil 10 ta savol bilan 24 soatlik 1v1 duel
-- Har savolga 10 soniya va tezlikka bog'liq 0–1000 ball
-- Javoblar faqat serverdagi Supabase RPC orqali tekshiriladi
-- Raqibni aniq email yoki profil ekranidagi foydalanuvchi ID orqali topish
-- Your Turn, Pending va Finished holatlari hamda ochiq challenge'lar
+### 7. ✨ AI bilan so'z qo'shish (Groq & Gemini)
+- Profil → **AI kalitlari** sahifasida Groq va Gemini API kalitlarini kiritish (qurilmaning shifrlangan xotirasida saqlanadi)
+- Matnli so'rov orqali so'z yaratish (masalan: "IELTS uchun 15 ta academic so'z")
+- Rasm orqali so'z qo'shish: kamera (ruxsat so'rab) yoki galereyadan tanlash, rasmdagi barcha so'zlarni aniqlash
+- Rasm ostiga so'rov yozish mumkin: "faqat qalin (bold) so'zlarni qo'sh", "highlight qilinganlarni qo'sh"
+- Natijani ko'rib chiqib, kerakli so'zlarni tanlash; mavjud so'zlar belgilanadi; yangi to'plam yaratish mumkin
 
 ### 8. 📦 JSON Import & Export
 - Ko'p so'zlarni bir vaqtda JSON orqali yuklash
@@ -107,10 +107,7 @@ Vocabify app/
 │   │   ├── cards_provider.dart
 │   │   ├── study_provider.dart
 │   │   ├── quiz_provider.dart
-│   │   ├── stats_provider.dart
-│   │   └── duel_provider.dart
-│   ├── repositories/
-│   │   └── duel_repository.dart
+│   │   └── stats_provider.dart
 │   └── screens/
 │       ├── auth/
 │       │   └── auth_screen.dart
@@ -130,11 +127,10 @@ Vocabify app/
 │       ├── stats/
 │       │   └── stats_screen.dart
 │       ├── profile/
-│       │   └── profile_screen.dart
-│       ├── battle/
-│       │   ├── battle_hub_screen.dart
-│       │   ├── word_battle_screen.dart
-│       │   └── word_battle_result_screen.dart
+│       │   ├── profile_screen.dart
+│       │   └── api_keys_screen.dart
+│       ├── ai_import/
+│       │   └── ai_import_screen.dart
 │       └── bulk_import/
 │           └── bulk_import_screen.dart
 ├── assets/

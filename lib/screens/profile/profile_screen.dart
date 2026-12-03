@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/app_colors.dart';
@@ -11,9 +10,9 @@ import '../../providers/cards_provider.dart';
 import '../../providers/stats_provider.dart';
 import '../../providers/study_provider.dart';
 import '../../providers/quiz_provider.dart';
-import '../../providers/duel_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../auth/auth_screen.dart';
+import 'api_keys_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -80,17 +79,6 @@ class _ProfileScreenState extends State<ProfileScreen>
         ),
       );
     }
-  }
-
-  Future<void> _copyUserId(String userId) async {
-    await Clipboard.setData(ClipboardData(text: userId));
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Foydalanuvchi ID nusxalandi'),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
   }
 
   Future<void> _handleForceSync() async {
@@ -182,7 +170,6 @@ class _ProfileScreenState extends State<ProfileScreen>
               context.read<StatsProvider>().clear();
               context.read<StudyProvider>().clear();
               context.read<QuizProvider>().clear();
-              context.read<DuelProvider>().clear();
               await context.read<AuthProvider>().signOut();
               if (mounted) {
                 Navigator.of(context).pushAndRemoveUntil(
@@ -229,7 +216,6 @@ class _ProfileScreenState extends State<ProfileScreen>
               context.read<StatsProvider>().clear();
               context.read<StudyProvider>().clear();
               context.read<QuizProvider>().clear();
-              context.read<DuelProvider>().clear();
               await context.read<AuthProvider>().deleteAccount();
               if (mounted) {
                 Navigator.of(context).pushAndRemoveUntil(
@@ -530,57 +516,6 @@ class _ProfileScreenState extends State<ProfileScreen>
                       color: Colors.white.withValues(alpha: 0.75),
                     ),
                   ),
-                  if (user != null) ...[
-                    const SizedBox(height: 12),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: .1),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: .16),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Foydalanuvchi ID — Battle uchun',
-                                  style: TextStyle(
-                                    color: Colors.white.withValues(alpha: .72),
-                                    fontSize: 11,
-                                  ),
-                                ),
-                                const SizedBox(height: 3),
-                                SelectableText(
-                                  user.id,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 12,
-                                    fontFamily: 'monospace',
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: 'ID ni nusxalash',
-                            onPressed: () => _copyUserId(user.id),
-                            icon: const Icon(
-                              Icons.copy_rounded,
-                              color: Colors.white,
-                              size: 20,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
                 ],
               ),
             ),
@@ -638,6 +573,68 @@ class _ProfileScreenState extends State<ProfileScreen>
                         : const Text('Saqlash'),
                   ),
                 ],
+              ),
+            ),
+            const SizedBox(height: 14),
+
+            // AI API keys entry
+            Material(
+              color: isDark ? AppColors.darkCard : Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(20),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const ApiKeysScreen()),
+                ),
+                child: Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: isDark
+                          ? AppColors.darkBorder
+                          : AppColors.lightBorder,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF4285F4).withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(
+                          Icons.auto_awesome_rounded,
+                          color: Color(0xFF4285F4),
+                          size: 22,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'AI kalitlari',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            SizedBox(height: 2),
+                            Text(
+                              'Groq va Gemini API kalitlarini sozlash',
+                              style: TextStyle(fontSize: 12, color: Colors.grey),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Icon(Icons.chevron_right_rounded, color: Colors.grey),
+                    ],
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: 14),

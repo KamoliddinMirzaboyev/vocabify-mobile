@@ -6,6 +6,10 @@
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Rasmdagi so'zlarni aniqlash uchun kameradan foydalaniladi.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Rasmdagi so'zlarni aniqlash uchun galereyadan rasm tanlanadi.</string>
 	<key>CFBundleDisplayName</key>
 	<string>Vocabify App</string>
 	<key>CFBundleExecutable</key>
