@@ -12,6 +12,7 @@ import '../../providers/study_provider.dart';
 import '../../providers/quiz_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../../main.dart';
+import '../../widgets/app_bottom_sheet.dart';
 import 'api_keys_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -172,136 +173,84 @@ class _ProfileScreenState extends State<ProfileScreen>
     }
   }
 
-  void _confirmSignOut() {
-    showDialog(
+  Future<void> _confirmSignOut() async {
+    final confirmed = await showConfirmBottomSheet(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Tizimdan chiqish'),
-        content: const Text('Haqiqatan ham hisobingizdan chiqmoqchimisiz?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Bekor qilish'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              Navigator.pop(ctx);
-              context.read<DecksProvider>().clear();
-              context.read<CardsProvider>().clear();
-              context.read<StatsProvider>().clear();
-              context.read<StudyProvider>().clear();
-              context.read<QuizProvider>().clear();
-              await context.read<AuthProvider>().signOut();
-              if (mounted) {
-                Navigator.of(context).pushAndRemoveUntil(
-                  MaterialPageRoute(builder: (_) => const AuthGate()),
-                  (route) => false,
-                );
-              }
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.destructive,
-            ),
-            child: const Text('Chiqish'),
-          ),
-        ],
-      ),
+      title: 'Tizimdan chiqish',
+      message: 'Haqiqatan ham hisobingizdan chiqmoqchimisiz?',
+      confirmLabel: 'Chiqish',
+      icon: Icons.logout_rounded,
+      isDestructive: true,
     );
+    if (!confirmed || !mounted) return;
+    context.read<DecksProvider>().clear();
+    context.read<CardsProvider>().clear();
+    context.read<StatsProvider>().clear();
+    context.read<StudyProvider>().clear();
+    context.read<QuizProvider>().clear();
+    await context.read<AuthProvider>().signOut();
+    if (mounted) {
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const AuthGate()),
+        (route) => false,
+      );
+    }
   }
 
-  void _confirmDeleteAccount() {
-    showDialog(
+  Future<void> _confirmDeleteAccount() async {
+    final confirmed = await showConfirmBottomSheet(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Row(
-          children: [
-            Icon(Icons.warning_amber_rounded, color: AppColors.destructive, size: 26),
-            SizedBox(width: 8),
-            Text('Hisobni o\'chirish'),
-          ],
-        ),
-        content: const Text(
+      title: 'Hisobni o\'chirish',
+      message:
           'Diqqat! Hisobingiz, barcha to\'plamlaringiz, so\'zlaringiz va statistikalaringiz butunlay o\'chiriladi.\n\nUshbu amalni ortga qaytarib bo\'lmaydi. Haqiqatan ham hisobingizni o\'chirmoqchimisiz?',
-          style: TextStyle(height: 1.4),
+      confirmLabel: 'Ha, o\'chirish',
+      icon: Icons.warning_amber_rounded,
+      isDestructive: true,
+    );
+    if (!confirmed || !mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    final auth = context.read<AuthProvider>();
+    final error = await auth.deleteAccount();
+    if (!mounted) return;
+    if (error != null) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(error),
+          backgroundColor: AppColors.destructive,
+          behavior: SnackBarBehavior.floating,
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Bekor qilish'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              Navigator.pop(ctx);
-              final messenger = ScaffoldMessenger.of(context);
-              final auth = context.read<AuthProvider>();
-              final error = await auth.deleteAccount();
-              if (!mounted) return;
-              if (error != null) {
-                messenger.showSnackBar(
-                  SnackBar(
-                    content: Text(error),
-                    backgroundColor: AppColors.destructive,
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
-                return;
-              }
-              context.read<DecksProvider>().clear();
-              context.read<CardsProvider>().clear();
-              context.read<StatsProvider>().clear();
-              context.read<StudyProvider>().clear();
-              context.read<QuizProvider>().clear();
-              Navigator.of(context).pushAndRemoveUntil(
-                MaterialPageRoute(builder: (_) => const AuthGate()),
-                (route) => false,
-              );
-              messenger.showSnackBar(
-                const SnackBar(
-                  content: Text(
-                    'Hisobingiz va ma\'lumotlaringiz butunlay o\'chirildi.',
-                  ),
-                  backgroundColor: AppColors.destructive,
-                  behavior: SnackBarBehavior.floating,
-                ),
-              );
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.destructive,
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('Ha, hisobimni o\'chirish'),
-          ),
-        ],
+      );
+      return;
+    }
+    context.read<DecksProvider>().clear();
+    context.read<CardsProvider>().clear();
+    context.read<StatsProvider>().clear();
+    context.read<StudyProvider>().clear();
+    context.read<QuizProvider>().clear();
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const AuthGate()),
+      (route) => false,
+    );
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Hisobingiz va ma\'lumotlaringiz butunlay o\'chirildi.',
+        ),
+        backgroundColor: AppColors.destructive,
+        behavior: SnackBarBehavior.floating,
       ),
     );
   }
 
   void _showWidgetGuideDialog(BuildContext context, bool isDark) {
-    showModalBottomSheet(
+    showAppBottomSheet<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
-        decoration: BoxDecoration(
-          color: isDark ? AppColors.darkCard : Colors.white,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 18),
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+      builder: (ctx) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
             Row(
               children: [
                 Container(
@@ -466,7 +415,6 @@ class _ProfileScreenState extends State<ProfileScreen>
             ),
           ],
         ),
-      ),
     );
   }
 

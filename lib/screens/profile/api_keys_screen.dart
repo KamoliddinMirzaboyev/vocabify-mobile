@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/ai_service.dart';
 import '../../core/services/api_key_store.dart';
+import '../../widgets/app_bottom_sheet.dart';
 
 class ApiKeysScreen extends StatefulWidget {
   const ApiKeysScreen({super.key});
@@ -15,6 +16,7 @@ class ApiKeysScreen extends StatefulWidget {
 
 class _ApiKeysScreenState extends State<ApiKeysScreen> {
   Map<AiProvider, String> _saved = {};
+  int _revision = 0;
   bool _loading = true;
 
   @override
@@ -28,6 +30,7 @@ class _ApiKeysScreenState extends State<ApiKeysScreen> {
     if (!mounted) return;
     setState(() {
       _saved = keys;
+      _revision++;
       _loading = false;
     });
   }
@@ -79,7 +82,7 @@ class _ApiKeysScreenState extends State<ApiKeysScreen> {
                 const SizedBox(height: 16),
                 for (final provider in AiProvider.values) ...[
                   _ProviderKeyCard(
-                    key: ValueKey('${provider.name}-${_saved[provider]}'),
+                    key: ValueKey('${provider.name}-$_revision'),
                     provider: provider,
                     savedKey: _saved[provider],
                     onChanged: _reload,
@@ -185,27 +188,15 @@ class _ProviderKeyCardState extends State<_ProviderKeyCard> {
   }
 
   Future<void> _delete() async {
-    final ok = await showDialog<bool>(
+    final ok = await showConfirmBottomSheet(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('${_p.label} kalitini o\'chirish'),
-        content: const Text('Kalit qurilmadan o\'chiriladi.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Bekor qilish'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.destructive,
-            ),
-            child: const Text('O\'chirish'),
-          ),
-        ],
-      ),
+      title: '${_p.label} kalitini o\'chirish',
+      message: 'Kalit qurilmadan o\'chiriladi.',
+      confirmLabel: 'O\'chirish',
+      icon: Icons.key_off_rounded,
+      isDestructive: true,
     );
-    if (ok != true) return;
+    if (!ok) return;
     await ApiKeyStore.instance.delete(_p);
     _toast('${_p.label} kaliti o\'chirildi');
     await widget.onChanged();

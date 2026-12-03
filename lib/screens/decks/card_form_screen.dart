@@ -2,15 +2,20 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import '../../core/utils/json_import_helper.dart';
-import '../../widgets/ai_prompt_dialog.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/app_colors.dart';
+import '../../core/services/ai_service.dart';
+import '../../core/services/api_key_store.dart';
+import '../../core/utils/json_import_helper.dart';
 import '../../models/card_model.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/cards_provider.dart';
 import '../../providers/decks_provider.dart';
+import '../../widgets/ai_prompt_dialog.dart';
+import '../../widgets/app_bottom_sheet.dart';
+import '../ai_import/ai_import_screen.dart';
+import '../profile/api_keys_screen.dart';
 
 /// Shows the "Yangi so'z qo'shish" modal bottom sheet matching the exact design.
 Future<void> showAddWordModal(
@@ -23,9 +28,11 @@ Future<void> showAddWordModal(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    barrierColor: Colors.black.withValues(alpha: 0.5),
-    builder: (ctx) =>
-        CardFormModal(deckId: deckId, card: card, initialTab: initialTab),
+    barrierColor: Colors.black.withValues(alpha: 0.45),
+    sheetAnimationStyle: appSheetAnimationStyle,
+    builder: (ctx) => RepaintBoundary(
+      child: CardFormModal(deckId: deckId, card: card, initialTab: initialTab),
+    ),
   );
 }
 
@@ -93,7 +100,7 @@ class CardFormModal extends StatefulWidget {
 }
 
 class _CardFormModalState extends State<CardFormModal> {
-  late int _selectedTab; // 0: Yangi so'z, 1: JSON import
+  late int _selectedTab; // 0: Yangi so'z, 1: AI bilan, 2: JSON import
 
   // Single word controllers
   final _formKey = GlobalKey<FormState>();
@@ -101,6 +108,19 @@ class _CardFormModalState extends State<CardFormModal> {
   final _translationController = TextEditingController();
   final _exampleController = TextEditingController();
   bool _isSubmitting = false;
+  bool _isAutofilling = false;
+  String? _aiPronunciation;
+  String? _aiDefinition;
+  String? _aiSynonyms;
+  String? _aiAntonyms;
+  String? _aiError;
+
+  // AI tab controllers
+  final _aiPromptController = TextEditingController();
+  Map<AiProvider, String> _aiKeys = {};
+  AiProvider? _aiProvider;
+  bool _aiKeysLoaded = false;
+  bool _isGeneratingAi = false;
 
   // JSON import controllers
   final _jsonController = TextEditingController();
@@ -109,12 +129,17 @@ class _CardFormModalState extends State<CardFormModal> {
   @override
   void initState() {
     super.initState();
-    _selectedTab = widget.card != null ? 0 : widget.initialTab;
+    _selectedTab = widget.card != null ? 0 : widget.initialTab.clamp(0, 2);
     if (widget.card != null) {
       _wordController.text = widget.card!.word;
       _translationController.text = widget.card!.translation;
       _exampleController.text = widget.card!.exampleSentence ?? '';
+      _aiPronunciation = widget.card!.pronunciation;
+      _aiDefinition = widget.card!.definition;
+      _aiSynonyms = widget.card!.synonyms;
+      _aiAntonyms = widget.card!.antonyms;
     }
+    _loadAiKeys();
   }
 
   @override
@@ -122,8 +147,169 @@ class _CardFormModalState extends State<CardFormModal> {
     _wordController.dispose();
     _translationController.dispose();
     _exampleController.dispose();
+    _aiPromptController.dispose();
     _jsonController.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadAiKeys() async {
+    final keys = await ApiKeyStore.instance.readAll();
+    final preferred = await ApiKeyStore.instance.preferredProvider();
+    if (!mounted) return;
+    setState(() {
+      _aiKeys = keys;
+      _aiKeysLoaded = true;
+      if (_aiProvider == null || !keys.containsKey(_aiProvider)) {
+        _aiProvider = keys.containsKey(preferred)
+            ? preferred
+            : (keys.keys.isEmpty ? null : keys.keys.first);
+      }
+    });
+  }
+
+  Future<void> _openApiKeys() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const ApiKeysScreen()),
+    );
+    await _loadAiKeys();
+  }
+
+  Future<void> _handleAiAutofill() async {
+    final word = _wordController.text.trim();
+    if (word.isEmpty) {
+      setState(() => _aiError = 'Avval inglizcha so\'zni kiriting');
+      return;
+    }
+
+    if (!_aiKeysLoaded) await _loadAiKeys();
+    if (!mounted) return;
+    if (_aiKeys.isEmpty) {
+      setState(() {
+        _aiError =
+            'AI ishlashi uchun avval Groq yoki Gemini API kalitini kiriting.';
+      });
+      return;
+    }
+
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _isAutofilling = true;
+      _aiError = null;
+    });
+
+    final orderedProviders = <AiProvider>[
+      if (_aiProvider != null && _aiKeys.containsKey(_aiProvider))
+        _aiProvider!,
+      ..._aiKeys.keys.where((p) => p != _aiProvider),
+    ];
+
+    AiException? lastError;
+    for (final provider in orderedProviders) {
+      try {
+        final filled = await AiService.autofillWord(
+          provider: provider,
+          apiKey: _aiKeys[provider]!,
+          word: word,
+        );
+        if (!mounted) return;
+        setState(() {
+          _isAutofilling = false;
+          _wordController.text = filled.word;
+          _translationController.text = filled.translation;
+          if (filled.example != null && filled.example!.trim().isNotEmpty) {
+            _exampleController.text = filled.example!.trim();
+          }
+          _aiPronunciation = filled.pronunciation;
+          _aiDefinition = filled.definition;
+          _aiSynonyms = filled.synonyms;
+          _aiAntonyms = filled.antonyms;
+        });
+        return;
+      } on AiException catch (e) {
+        lastError = e;
+      } catch (_) {
+        lastError = const AiException('AI javob bera olmadi. Qayta urinib ko\'ring.');
+      }
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _isAutofilling = false;
+      _aiError = lastError?.message ?? 'AI tarjima topa olmadi';
+    });
+  }
+
+  Future<void> _handleGenerateAiCards() async {
+    final prompt = _aiPromptController.text.trim();
+    if (prompt.isEmpty) {
+      setState(() => _aiError = 'Mavzu yoki so\'rov matnini kiriting');
+      return;
+    }
+    final provider = _aiProvider;
+    final key = provider == null ? null : _aiKeys[provider];
+    if (provider == null || key == null) {
+      setState(() {
+        _aiError = 'Avval Groq yoki Gemini API kalitini ulang.';
+      });
+      return;
+    }
+
+    final userId = context.read<AuthProvider>().user?.id;
+    if (userId == null) return;
+
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _isGeneratingAi = true;
+      _aiError = null;
+    });
+
+    try {
+      await ApiKeyStore.instance.setPreferredProvider(provider);
+      final words = await AiService.extractWords(
+        provider: provider,
+        apiKey: key,
+        instruction: prompt,
+      );
+      if (!mounted) return;
+
+      final cardsProv = context.read<CardsProvider>();
+      final decksProv = context.read<DecksProvider>();
+      final count = await cardsProv.bulkImportCards(
+        userId: userId,
+        deckId: widget.deckId,
+        items: words.map((w) => w.toImportMap()).toList(),
+      );
+      if (count == 0) {
+        throw const AiException('So\'zlar serverga saqlanmadi');
+      }
+      decksProv.updateCardCount(widget.deckId, count);
+
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      Navigator.pop(context);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('$count ta so\'z AI yordamida qo\'shildi ✨'),
+          backgroundColor: AppColors.success,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } on AiException catch (e) {
+      if (mounted) {
+        setState(() {
+          _isGeneratingAi = false;
+          _aiError = e.message;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _isGeneratingAi = false;
+          _aiError = 'So\'z yaratishda xatolik yuz berdi.';
+        });
+      }
+    }
   }
 
   Future<void> _pickFile() async {
@@ -164,6 +350,10 @@ class _CardFormModalState extends State<CardFormModal> {
         word: word,
         translation: translation,
         exampleSentence: example,
+        pronunciation: _aiPronunciation,
+        definition: _aiDefinition,
+        synonyms: _aiSynonyms,
+        antonyms: _aiAntonyms,
       );
     } else {
       final userId = auth.user?.id;
@@ -174,6 +364,10 @@ class _CardFormModalState extends State<CardFormModal> {
           word: word,
           translation: translation,
           exampleSentence: example,
+          pronunciation: _aiPronunciation,
+          definition: _aiDefinition,
+          synonyms: _aiSynonyms,
+          antonyms: _aiAntonyms,
         );
         if (added == null) {
           if (mounted) {
@@ -350,6 +544,13 @@ class _CardFormModalState extends State<CardFormModal> {
                   focusedInputBorder,
                   fieldFillColor,
                 )
+              else if (_selectedTab == 1)
+                _buildAiTab(
+                  isDark,
+                  inputBorder,
+                  focusedInputBorder,
+                  fieldFillColor,
+                )
               else
                 _buildJsonImportTab(
                   isDark,
@@ -366,12 +567,18 @@ class _CardFormModalState extends State<CardFormModal> {
     );
   }
 
-  // Segmented Pill Control: [ Yangi so'z ] [ JSON import ]
+  // Segmented Pill Control: [ Yangi so'z | AI bilan | JSON import ]
   Widget _buildSegmentedToggle(bool isDark) {
     final bgColor = isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9);
     final activeColor = isDark ? const Color(0xFF28364F) : Colors.white;
     final activeTextColor = isDark ? Colors.white : const Color(0xFF0F172A);
     final inactiveTextColor = isDark ? Colors.white60 : const Color(0xFF64748B);
+
+    const tabs = [
+      (0, 'Yangi so\'z', null),
+      (1, 'AI bilan', Icons.auto_awesome_rounded),
+      (2, 'JSON import', null),
+    ];
 
     return Container(
       height: 46,
@@ -382,80 +589,72 @@ class _CardFormModalState extends State<CardFormModal> {
       ),
       child: Row(
         children: [
-          Expanded(
-            child: GestureDetector(
-              onTap: () => setState(() => _selectedTab = 0),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: _selectedTab == 0 ? activeColor : Colors.transparent,
-                  borderRadius: BorderRadius.circular(10),
-                  boxShadow: _selectedTab == 0
-                      ? [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.05),
-                            blurRadius: 3,
-                            offset: const Offset(0, 1),
+          for (final tab in tabs)
+            Expanded(
+              child: GestureDetector(
+                onTap: () => setState(() {
+                  _selectedTab = tab.$1;
+                  _aiError = null;
+                }),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: _selectedTab == tab.$1
+                        ? activeColor
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(10),
+                    boxShadow: _selectedTab == tab.$1
+                        ? [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.05),
+                              blurRadius: 3,
+                              offset: const Offset(0, 1),
+                            ),
+                          ]
+                        : null,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (tab.$3 != null) ...[
+                        Icon(
+                          tab.$3,
+                          size: 14,
+                          color: _selectedTab == tab.$1
+                              ? AppColors.brandDark
+                              : inactiveTextColor,
+                        ),
+                        const SizedBox(width: 4),
+                      ],
+                      Flexible(
+                        child: Text(
+                          tab.$2,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: _selectedTab == tab.$1
+                                ? FontWeight.w600
+                                : FontWeight.w500,
+                            color: _selectedTab == tab.$1
+                                ? activeTextColor
+                                : inactiveTextColor,
                           ),
-                        ]
-                      : null,
-                ),
-                child: Text(
-                  'Yangi so\'z',
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: _selectedTab == 0
-                        ? FontWeight.w600
-                        : FontWeight.w500,
-                    color: _selectedTab == 0
-                        ? activeTextColor
-                        : inactiveTextColor,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
             ),
-          ),
-          Expanded(
-            child: GestureDetector(
-              onTap: () => setState(() => _selectedTab = 1),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: _selectedTab == 1 ? activeColor : Colors.transparent,
-                  borderRadius: BorderRadius.circular(10),
-                  boxShadow: _selectedTab == 1
-                      ? [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.05),
-                            blurRadius: 3,
-                            offset: const Offset(0, 1),
-                          ),
-                        ]
-                      : null,
-                ),
-                child: Text(
-                  'JSON import',
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: _selectedTab == 1
-                        ? FontWeight.w600
-                        : FontWeight.w500,
-                    color: _selectedTab == 1
-                        ? activeTextColor
-                        : inactiveTextColor,
-                  ),
-                ),
-              ),
-            ),
-          ),
         ],
       ),
     );
   }
 
-  // TAB 1: Single Word Form
+  // TAB 1: Single Word Form + AI Autofill
   Widget _buildSingleWordTab(
     bool isDark,
     OutlineInputBorder inputBorder,
@@ -467,14 +666,54 @@ class _CardFormModalState extends State<CardFormModal> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // 1. So'z (English) *
-          Text(
-            'So\'z (English) *',
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: isDark ? Colors.white : const Color(0xFF0F172A),
-            ),
+          // 1. So'z (English) * + "AI orqali to'ldirish"
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'So\'z (English) *',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                ),
+              ),
+              TextButton.icon(
+                onPressed: _isAutofilling ? null : _handleAiAutofill,
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.brandDark,
+                  backgroundColor: AppColors.brandDark.withValues(alpha: 0.10),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                icon: _isAutofilling
+                    ? const SizedBox(
+                        width: 13,
+                        height: 13,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.brandDark,
+                        ),
+                      )
+                    : const Icon(Icons.auto_awesome_rounded, size: 15),
+                label: Text(
+                  _isAutofilling
+                      ? 'To\'ldirilmoqda...'
+                      : 'AI orqali to\'ldirish',
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 6),
           TextFormField(
@@ -503,8 +742,16 @@ class _CardFormModalState extends State<CardFormModal> {
               if (v == null || v.trim().isEmpty) return 'So\'z kiriting';
               return null;
             },
-            onChanged: (_) => setState(() {}),
+            onChanged: (_) {
+              if (_aiError != null) {
+                setState(() => _aiError = null);
+              }
+            },
           ),
+          if (_aiError != null) ...[
+            const SizedBox(height: 10),
+            _buildAiErrorBanner(isDark),
+          ],
           const SizedBox(height: 16),
 
           // 2. O'zbekcha tarjima *
@@ -576,13 +823,64 @@ class _CardFormModalState extends State<CardFormModal> {
               focusedBorder: focusedInputBorder,
             ),
           ),
-          const SizedBox(height: 24),
+          if (_aiPronunciation != null || _aiDefinition != null) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.brandDark.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: AppColors.brandDark.withValues(alpha: 0.22),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (_aiPronunciation != null)
+                    Text(
+                      'Talaffuz: $_aiPronunciation',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.brandDark,
+                      ),
+                    ),
+                  if (_aiDefinition != null) ...[
+                    if (_aiPronunciation != null) const SizedBox(height: 4),
+                    Text(
+                      _aiDefinition!,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: isDark
+                            ? AppColors.darkTextMuted
+                            : AppColors.lightTextMuted,
+                      ),
+                    ),
+                  ],
+                  if (_aiSynonyms != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'Sinonimlar: $_aiSynonyms',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: isDark
+                            ? AppColors.darkTextMuted
+                            : AppColors.lightTextMuted,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 22),
 
           // 4. Qo'shish Button
           ElevatedButton(
             onPressed: _isSubmitting ? null : _handleSaveSingle,
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF1E293B),
+              backgroundColor: AppColors.brand,
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(vertical: 15),
               shape: RoundedRectangleBorder(
@@ -609,6 +907,236 @@ class _CardFormModalState extends State<CardFormModal> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildAiErrorBanner(bool isDark) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.destructive.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: AppColors.destructive.withValues(alpha: 0.35),
+        ),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.error_outline_rounded,
+            color: AppColors.destructive,
+            size: 18,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              _aiError!,
+              style: const TextStyle(
+                color: AppColors.destructive,
+                fontSize: 12.5,
+              ),
+            ),
+          ),
+          if (_aiKeys.isEmpty)
+            TextButton(
+              onPressed: _openApiKeys,
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: const Text('Kalit qo\'shish'),
+            ),
+        ],
+      ),
+    );
+  }
+
+  // TAB 2: AI bilan so'z qo'shish (Matn yoki Rasm)
+  Widget _buildAiTab(
+    bool isDark,
+    OutlineInputBorder inputBorder,
+    OutlineInputBorder focusedInputBorder,
+    Color fieldFillColor,
+  ) {
+    const quickPrompts = [
+      'IELTS uchun 10 ta academic so\'z',
+      'Kundalik 10 ta phrasal verb',
+      'IT va biznesga oid 10 ta so\'z',
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_aiKeys.isEmpty && _aiKeysLoaded) ...[
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppColors.brandDark.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: AppColors.brandDark.withValues(alpha: 0.25),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'AI funksiyasidan foydalanish uchun Groq yoki Gemini API kalitini ulang.',
+                  style: TextStyle(fontSize: 13.5, height: 1.4),
+                ),
+                const SizedBox(height: 10),
+                ElevatedButton.icon(
+                  onPressed: _openApiKeys,
+                  icon: const Icon(Icons.key_rounded, size: 18),
+                  label: const Text('API kalitni sozlash'),
+                ),
+              ],
+            ),
+          ),
+        ] else ...[
+          if (_aiKeys.length > 1) ...[
+            Row(
+              children: [
+                Text(
+                  'AI provayder:',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: isDark
+                        ? AppColors.darkTextMuted
+                        : AppColors.lightTextMuted,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                for (final p in _aiKeys.keys)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(p.label),
+                      selected: _aiProvider == p,
+                      onSelected: (_) => setState(() => _aiProvider = p),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+          ],
+          Text(
+            'Mavzu yoki so\'rov',
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: isDark ? Colors.white : const Color(0xFF0F172A),
+            ),
+          ),
+          const SizedBox(height: 6),
+          TextFormField(
+            controller: _aiPromptController,
+            minLines: 2,
+            maxLines: 4,
+            onChanged: (_) {
+              if (_aiError != null) setState(() => _aiError = null);
+            },
+            decoration: InputDecoration(
+              hintText: 'Masalan: Sayohatga oid 10 ta foydali so\'z...',
+              filled: true,
+              fillColor: fieldFillColor,
+              border: inputBorder,
+              enabledBorder: inputBorder,
+              focusedBorder: focusedInputBorder,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              for (final s in quickPrompts)
+                ActionChip(
+                  label: Text(s, style: const TextStyle(fontSize: 12)),
+                  onPressed: () {
+                    setState(() {
+                      _aiPromptController.text = s;
+                      _aiError = null;
+                    });
+                  },
+                ),
+            ],
+          ),
+          if (_aiError != null) ...[
+            const SizedBox(height: 10),
+            _buildAiErrorBanner(isDark),
+          ],
+          const SizedBox(height: 16),
+          ElevatedButton.icon(
+            onPressed: _isGeneratingAi ? null : _handleGenerateAiCards,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.brand,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(vertical: 15),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              elevation: 0,
+            ),
+            icon: _isGeneratingAi
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Icon(Icons.auto_awesome_rounded, size: 18),
+            label: Text(
+              _isGeneratingAi
+                  ? 'So\'zlar yaratilmoqda...'
+                  : 'AI bilan yaratish va qo\'shish',
+              style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
+        CustomPaint(
+          painter: DashedBorderPainter(
+            color: isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1),
+            strokeWidth: 1.2,
+            radius: 14,
+          ),
+          child: InkWell(
+            onTap: () {
+              final nav = Navigator.of(context);
+              nav.pop();
+              nav.push(
+                MaterialPageRoute(
+                  builder: (_) => AiImportScreen(initialDeckId: widget.deckId),
+                ),
+              );
+            },
+            borderRadius: BorderRadius.circular(14),
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 13),
+              alignment: Alignment.center,
+              child: const Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.photo_camera_outlined, size: 19),
+                  SizedBox(width: 8),
+                  Text(
+                    'Rasm / Daftar suratidan qo\'shish',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 

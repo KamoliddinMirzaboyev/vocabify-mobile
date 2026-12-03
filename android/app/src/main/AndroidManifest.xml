@@ -9,6 +9,8 @@
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
     <application
         android:label="Vocabify"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:name="${applicationName}"
         android:icon="@mipmap/launcher_icon">
         <activity

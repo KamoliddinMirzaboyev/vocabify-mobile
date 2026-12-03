@@ -193,117 +193,27 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   }
 }
 
-/// A smooth IndexedStack that crossfades the incoming tab over the outgoing tab
-/// without flashing the empty scaffold background, while preserving tab state.
-class SmoothIndexedStack extends StatefulWidget {
+/// IndexedStack that keeps every visited tab alive (state and scroll position
+/// preserved) and switches instantly. Each tab is isolated in a
+/// [RepaintBoundary]; no opacity/transform layers are used, so switching can't
+/// flicker or drop frames.
+class SmoothIndexedStack extends StatelessWidget {
   final int index;
   final List<Widget> children;
-  final Duration duration;
 
   const SmoothIndexedStack({
     super.key,
     required this.index,
     required this.children,
-    this.duration = const Duration(milliseconds: 240),
   });
 
   @override
-  State<SmoothIndexedStack> createState() => _SmoothIndexedStackState();
-}
-
-class _SmoothIndexedStackState extends State<SmoothIndexedStack>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-  late Animation<double> _fadeAnimation;
-  late int _currentIndex;
-  int? _previousIndex;
-  int _direction = 1;
-
-  @override
-  void initState() {
-    super.initState();
-    _currentIndex = widget.index;
-    _controller = AnimationController(
-      vsync: this,
-      duration: widget.duration,
-      value: 1.0,
-    );
-    _controller.addStatusListener((status) {
-      if (status == AnimationStatus.completed && _previousIndex != null) {
-        setState(() => _previousIndex = null);
-      }
-    });
-    _fadeAnimation = CurvedAnimation(
-      parent: _controller,
-      curve: Curves.easeOutCubic,
-    );
-  }
-
-  @override
-  void didUpdateWidget(SmoothIndexedStack oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.index != _currentIndex) {
-      _direction = widget.index > _currentIndex ? 1 : -1;
-      _previousIndex = _currentIndex;
-      _currentIndex = widget.index;
-      _controller.forward(from: 0.0);
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final orderedIndices = <int>[
-      for (int i = 0; i < widget.children.length; i++)
-        if (i != _currentIndex && i != _previousIndex) i,
-      if (_previousIndex != null && _previousIndex != _currentIndex)
-        _previousIndex!,
-      _currentIndex,
-    ];
-
-    return Stack(
-      fit: StackFit.expand,
+    return IndexedStack(
+      index: index,
       children: [
-        for (final i in orderedIndices) _buildChild(i),
+        for (final child in children) RepaintBoundary(child: child),
       ],
-    );
-  }
-
-  Widget _buildChild(int i) {
-    final isCurrent = i == _currentIndex;
-    final isPrevious = i == _previousIndex;
-    final visible = isCurrent || isPrevious;
-
-    Widget child = RepaintBoundary(
-      child: TickerMode(
-        enabled: isCurrent,
-        child: IgnorePointer(
-          ignoring: !isCurrent,
-          child: widget.children[i],
-        ),
-      ),
-    );
-
-    if (isCurrent && _previousIndex != null) {
-      final slideIn = Tween<Offset>(
-        begin: Offset(0.025 * _direction, 0),
-        end: Offset.zero,
-      ).animate(_fadeAnimation);
-      child = FadeTransition(
-        opacity: _fadeAnimation,
-        child: SlideTransition(position: slideIn, child: child),
-      );
-    }
-
-    return Offstage(
-      key: ValueKey<int>(i),
-      offstage: !visible,
-      child: child,
     );
   }
 }

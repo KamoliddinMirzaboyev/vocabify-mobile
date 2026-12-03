@@ -256,32 +256,40 @@ class CardsProvider extends ChangeNotifier {
     required String word,
     required String translation,
     String? exampleSentence,
+    String? pronunciation,
+    String? definition,
+    String? synonyms,
+    String? antonyms,
   }) async {
-    final example = exampleSentence?.trim();
-    final exampleValue = (example == null || example.isEmpty) ? null : example;
+    String? normalize(String? value) {
+      final t = value?.trim();
+      return (t == null || t.isEmpty) ? null : t;
+    }
+
+    final exampleValue = normalize(exampleSentence);
+    final pronunciationValue = normalize(pronunciation);
+    final definitionValue = normalize(definition);
+    final synonymsValue = normalize(synonyms);
+    final antonymsValue = normalize(antonyms);
+
+    CardModel applyUpdate(CardModel c) => c.copyWith(
+      word: word.trim(),
+      translation: translation.trim(),
+      exampleSentence: exampleValue,
+      clearExampleSentence: exampleValue == null,
+      pronunciation: pronunciationValue ?? c.pronunciation,
+      definition: definitionValue ?? c.definition,
+      synonyms: synonymsValue ?? c.synonyms,
+      antonyms: antonymsValue ?? c.antonyms,
+    );
+
     final currentList = _deckCards[deckId] ?? [];
     _deckCards[deckId] = currentList.map((c) {
-      if (c.id == cardId) {
-        return c.copyWith(
-          word: word.trim(),
-          translation: translation.trim(),
-          exampleSentence: exampleValue,
-          clearExampleSentence: exampleValue == null,
-        );
-      }
-      return c;
+      return c.id == cardId ? applyUpdate(c) : c;
     }).toList();
 
     _allCards = _allCards.map((c) {
-      if (c.id == cardId) {
-        return c.copyWith(
-          word: word.trim(),
-          translation: translation.trim(),
-          exampleSentence: exampleValue,
-          clearExampleSentence: exampleValue == null,
-        );
-      }
-      return c;
+      return c.id == cardId ? applyUpdate(c) : c;
     }).toList();
 
     notifyListeners();
@@ -300,6 +308,10 @@ class CardsProvider extends ChangeNotifier {
             'word': word.trim(),
             'translation': translation.trim(),
             'example_sentence': exampleValue,
+            'pronunciation': ?pronunciationValue,
+            'definition': ?definitionValue,
+            'synonyms': ?synonymsValue,
+            'antonyms': ?antonymsValue,
             'updated_at': DateTime.now().toIso8601String(),
           },
         ),

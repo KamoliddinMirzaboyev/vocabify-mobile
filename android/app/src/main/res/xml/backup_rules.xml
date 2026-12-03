@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android Auto Backup (Android 6-11). Encrypted AI API keys are bound to the
+     device keystore and cannot be restored on another device, so keep them out
+     of backups. -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="FlutterSecureStorage"/>
+</full-backup-content>

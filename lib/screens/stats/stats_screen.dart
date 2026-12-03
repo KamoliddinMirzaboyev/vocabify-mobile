@@ -8,7 +8,6 @@ import '../../models/stats_data_model.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/stats_provider.dart';
 import '../../widgets/skeleton/app_skeleton.dart';
-import '../../widgets/motion_widgets.dart';
 
 class StatsScreen extends StatefulWidget {
   const StatsScreen({super.key});
@@ -95,71 +94,61 @@ class _StatsScreenState extends State<StatsScreen>
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // 1. Streak Banner & Overview
-              MotionFadeSlide(
-                delay: Duration.zero,
-                child: _buildStreakBanner(stats, isDark),
-              ),
+              _buildStreakBanner(stats, isDark),
               const SizedBox(height: 14),
 
               // 2. Top Stats 2x2 Grid (Streak, Total, Mastered, Accuracy)
-              MotionFadeSlide(
-                delay: const Duration(milliseconds: 60),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _buildTopStat(
-                            icon: Icons.local_fire_department_rounded,
-                            iconColor: AppColors.warning,
-                            label: 'Joriy streak',
-                            value: '${stats.streak} kun',
-                            subtitle: 'Rekord: ${stats.longest} kun',
-                            isDark: isDark,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: _buildTopStat(
-                            icon: Icons.library_books_rounded,
-                            iconColor: AppColors.brandDark,
-                            label: 'Barcha so\'zlar',
-                            value: '${stats.totalCards} ta',
-                            subtitle: 'Lug\'at hajmi',
-                            isDark: isDark,
-                          ),
-                        ),
-                      ],
+              Row(
+                children: [
+                  Expanded(
+                    child: _buildTopStat(
+                      icon: Icons.local_fire_department_rounded,
+                      iconColor: AppColors.warning,
+                      label: 'Joriy streak',
+                      value: '${stats.streak} kun',
+                      subtitle: 'Rekord: ${stats.longest} kun',
+                      isDark: isDark,
                     ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _buildTopStat(
-                            icon: Icons.verified_rounded,
-                            iconColor: AppColors.success,
-                            label: 'Yodlangan',
-                            value: '${stats.mastered} ta',
-                            subtitle:
-                                '${((stats.mastered / activeCards) * 100).round()}% mustahkam',
-                            isDark: isDark,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: _buildTopStat(
-                            icon: Icons.gps_fixed_rounded,
-                            iconColor: const Color(0xFF7C6CF0),
-                            label: 'Aniqlik',
-                            value: '${stats.accuracy}%',
-                            subtitle: '$correctPercentage% to\'g\'ri',
-                            isDark: isDark,
-                          ),
-                        ),
-                      ],
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _buildTopStat(
+                      icon: Icons.library_books_rounded,
+                      iconColor: AppColors.brandDark,
+                      label: 'Barcha so\'zlar',
+                      value: '${stats.totalCards} ta',
+                      subtitle: 'Lug\'at hajmi',
+                      isDark: isDark,
                     ),
-                  ],
-                ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: _buildTopStat(
+                      icon: Icons.verified_rounded,
+                      iconColor: AppColors.success,
+                      label: 'Yodlangan',
+                      value: '${stats.mastered} ta',
+                      subtitle:
+                          '${((stats.mastered / activeCards) * 100).round()}% mustahkam',
+                      isDark: isDark,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _buildTopStat(
+                      icon: Icons.gps_fixed_rounded,
+                      iconColor: const Color(0xFF7C6CF0),
+                      label: 'Aniqlik',
+                      value: '${stats.accuracy}%',
+                      subtitle: '$correctPercentage% to\'g\'ri',
+                      isDark: isDark,
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 16),
 

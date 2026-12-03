@@ -26,6 +26,14 @@ class ApiKeyStore {
 
   String _storageKey(AiProvider p) => 'ai_api_key_${p.name}';
 
+  /// Removes whitespace, quotes and a pasted "Bearer " prefix so a key copied
+  /// from a console or curl example still works.
+  static String sanitizeKey(String raw) {
+    var key = raw.trim().replaceAll(RegExp(r'''^["']+|["']+$'''), '');
+    key = key.replaceFirst(RegExp(r'^bearer\s+', caseSensitive: false), '');
+    return key.replaceAll(RegExp(r'\s+'), '');
+  }
+
   Future<String?> read(AiProvider provider) async {
     try {
       final value = await _storage.read(key: _storageKey(provider));
@@ -37,7 +45,7 @@ class ApiKeyStore {
   }
 
   Future<void> write(AiProvider provider, String key) =>
-      _storage.write(key: _storageKey(provider), value: key.trim());
+      _storage.write(key: _storageKey(provider), value: sanitizeKey(key));
 
   Future<void> delete(AiProvider provider) =>
       _storage.delete(key: _storageKey(provider));

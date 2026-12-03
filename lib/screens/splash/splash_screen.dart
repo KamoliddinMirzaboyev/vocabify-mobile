@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/app_colors.dart';
@@ -20,10 +21,12 @@ class SplashScreen extends StatefulWidget {
 
 class _SplashScreenState extends State<SplashScreen>
     with SingleTickerProviderStateMixin {
-  late AnimationController _animController;
-  late Animation<double> _scaleAnimation;
-  late Animation<double> _fadeAnimation;
-  late Animation<double> _slideAnimation;
+  late final AnimationController _animController;
+  late final Animation<double> _logoScaleAnimation;
+  late final Animation<double> _glowOpacityAnimation;
+  late final Animation<double> _titleFadeAnimation;
+  late final Animation<double> _titleSlideAnimation;
+  late final Animation<double> _footerFadeAnimation;
 
   @override
   void initState() {
@@ -31,28 +34,48 @@ class _SplashScreenState extends State<SplashScreen>
 
     _animController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1200),
+      duration: const Duration(milliseconds: 950),
     );
 
-    _scaleAnimation = Tween<double>(begin: 0.82, end: 1.0).animate(
+    // Logo starts visible to hand off seamlessly from the native Android
+    // splash screen, then settles with a crisp spring-like bounce.
+    _logoScaleAnimation = TweenSequence<double>([
+      TweenSequenceItem(
+        tween: Tween<double>(
+          begin: 0.92,
+          end: 1.04,
+        ).chain(CurveTween(curve: Curves.easeOutCubic)),
+        weight: 55,
+      ),
+      TweenSequenceItem(
+        tween: Tween<double>(
+          begin: 1.04,
+          end: 1.0,
+        ).chain(CurveTween(curve: Curves.easeOutCubic)),
+        weight: 45,
+      ),
+    ]).animate(_animController);
+
+    _glowOpacityAnimation = CurvedAnimation(
+      parent: _animController,
+      curve: const Interval(0.0, 0.7, curve: Curves.easeOut),
+    );
+
+    _titleFadeAnimation = CurvedAnimation(
+      parent: _animController,
+      curve: const Interval(0.18, 0.78, curve: Curves.easeOutCubic),
+    );
+
+    _titleSlideAnimation = Tween<double>(begin: 16.0, end: 0.0).animate(
       CurvedAnimation(
         parent: _animController,
-        curve: const Interval(0.0, 0.7, curve: Curves.easeOutBack),
+        curve: const Interval(0.18, 0.78, curve: Curves.easeOutCubic),
       ),
     );
 
-    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _animController,
-        curve: const Interval(0.0, 0.6, curve: Curves.easeIn),
-      ),
-    );
-
-    _slideAnimation = Tween<double>(begin: 18.0, end: 0.0).animate(
-      CurvedAnimation(
-        parent: _animController,
-        curve: const Interval(0.2, 0.8, curve: Curves.easeOutCubic),
-      ),
+    _footerFadeAnimation = CurvedAnimation(
+      parent: _animController,
+      curve: const Interval(0.45, 1.0, curve: Curves.easeOut),
     );
 
     _animController.forward();
@@ -97,24 +120,44 @@ class _SplashScreenState extends State<SplashScreen>
       debugPrint('Boot sequence warmup notice: $e');
     }
 
-    // Ensure splash displays for at least 1400ms for a smooth brand impression
+    // Load the Inter weights while the splash is visible so text never swaps
+    // from the fallback font to Inter after the first screen is shown.
+    try {
+      await GoogleFonts.pendingFonts([
+        GoogleFonts.inter(),
+        GoogleFonts.inter(fontWeight: FontWeight.w500),
+        GoogleFonts.inter(fontWeight: FontWeight.w600),
+        GoogleFonts.inter(fontWeight: FontWeight.bold),
+      ]).timeout(const Duration(seconds: 2));
+    } catch (_) {}
+
     final elapsed = DateTime.now().difference(startTime).inMilliseconds;
-    const minDisplayMs = 1400;
+    const minDisplayMs = 1150;
     if (elapsed < minDisplayMs) {
       await Future.delayed(Duration(milliseconds: minDisplayMs - elapsed));
     }
 
     if (!mounted) return;
 
-    // Smooth fade navigation to reactive AuthGate
+    // Smooth fade + gentle scale handoff to reactive AuthGate
     Navigator.of(context).pushReplacement(
       PageRouteBuilder(
         pageBuilder: (context, animation, secondaryAnimation) =>
             const AuthGate(),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          return FadeTransition(opacity: animation, child: child);
+          final curve = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+          );
+          return FadeTransition(
+            opacity: curve,
+            child: ScaleTransition(
+              scale: Tween<double>(begin: 0.985, end: 1.0).animate(curve),
+              child: child,
+            ),
+          );
         },
-        transitionDuration: const Duration(milliseconds: 400),
+        transitionDuration: const Duration(milliseconds: 360),
       ),
     );
   }
@@ -122,8 +165,10 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bgColor = isDark ? AppColors.darkBg : AppColors.lightBg;
 
     return Scaffold(
+      backgroundColor: bgColor,
       body: Container(
         width: double.infinity,
         height: double.infinity,
@@ -132,8 +177,8 @@ class _SplashScreenState extends State<SplashScreen>
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: isDark
-                ? [const Color(0xFF0F172A), const Color(0xFF090D16)]
-                : [const Color(0xFFF8FAFC), const Color(0xFFEEF2F6)],
+                ? [AppColors.darkBg, const Color(0xFF0E172B)]
+                : [AppColors.lightBg, const Color(0xFFEDF2FA)],
           ),
         ),
         child: SafeArea(
@@ -142,68 +187,71 @@ class _SplashScreenState extends State<SplashScreen>
             children: [
               const Spacer(flex: 2),
 
-              // Animated Logo & Glow Card
+              // Animated Logo Card (matches native Android splash card 1:1)
               AnimatedBuilder(
                 animation: _animController,
                 builder: (context, child) {
-                  return Opacity(
-                    opacity: _fadeAnimation.value,
-                    child: Transform.scale(
-                      scale: _scaleAnimation.value,
+                  return Transform.scale(
+                    scale: _logoScaleAnimation.value,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(28),
+                        boxShadow: [
+                          BoxShadow(
+                            color: (isDark
+                                    ? AppColors.brandDark
+                                    : AppColors.brand)
+                                .withValues(
+                                  alpha:
+                                      (isDark ? 0.28 : 0.16) *
+                                      _glowOpacityAnimation.value,
+                                ),
+                            blurRadius: 28,
+                            spreadRadius: 2,
+                            offset: const Offset(0, 10),
+                          ),
+                        ],
+                      ),
                       child: child,
                     ),
                   );
                 },
                 child: Container(
-                  width: 110,
-                  height: 110,
-                  padding: const EdgeInsets.all(12),
+                  width: 104,
+                  height: 104,
+                  padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                    color: const Color(0xFFF8FAFC),
                     borderRadius: BorderRadius.circular(28),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.brand.withValues(
-                          alpha: isDark ? 0.35 : 0.2,
-                        ),
-                        blurRadius: 32,
-                        spreadRadius: 4,
-                        offset: const Offset(0, 10),
-                      ),
-                    ],
                   ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(18),
-                    child: Image.asset(
-                      'assets/images/vocabifylogo.png',
+                  child: Image.asset(
+                    'assets/images/app_icon_foreground.png',
+                    fit: BoxFit.contain,
+                    cacheWidth: 384,
+                    errorBuilder: (context, error, stackTrace) => Image.asset(
+                      'assets/images/app_icon.png',
                       fit: BoxFit.contain,
                       cacheWidth: 384,
-                      errorBuilder: (context, error, stackTrace) => Image.asset(
-                        'assets/images/app_icon.png',
-                        fit: BoxFit.contain,
-                        cacheWidth: 384,
-                        errorBuilder: (context, error, stackTrace) =>
-                            const Icon(
-                              Icons.menu_book_rounded,
-                              size: 56,
-                              color: AppColors.brand,
-                            ),
+                      errorBuilder: (context, error, stackTrace) => const Icon(
+                        Icons.menu_book_rounded,
+                        size: 56,
+                        color: AppColors.brand,
                       ),
                     ),
                   ),
                 ),
               ),
 
-              const SizedBox(height: 28),
+              const SizedBox(height: 26),
 
               // Animated Title & Tagline
               AnimatedBuilder(
                 animation: _animController,
                 builder: (context, child) {
                   return Opacity(
-                    opacity: _fadeAnimation.value,
+                    opacity: _titleFadeAnimation.value,
                     child: Transform.translate(
-                      offset: Offset(0, _slideAnimation.value),
+                      offset: Offset(0, _titleSlideAnimation.value),
                       child: child,
                     ),
                   );
@@ -223,17 +271,17 @@ class _SplashScreenState extends State<SplashScreen>
                             color: isDark ? Colors.white : AppColors.brand,
                           ),
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: 8),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
+                            horizontal: 7,
+                            vertical: 3,
                           ),
                           decoration: BoxDecoration(
                             gradient: const LinearGradient(
-                              colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+                              colors: [AppColors.brand, AppColors.brandDark],
                             ),
-                            borderRadius: BorderRadius.circular(6),
+                            borderRadius: BorderRadius.circular(7),
                           ),
                           child: const Text(
                             'PRO',
@@ -241,7 +289,7 @@ class _SplashScreenState extends State<SplashScreen>
                               color: Colors.white,
                               fontSize: 10,
                               fontWeight: FontWeight.w800,
-                              letterSpacing: 0.5,
+                              letterSpacing: 0.6,
                             ),
                           ),
                         ),
@@ -254,8 +302,8 @@ class _SplashScreenState extends State<SplashScreen>
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
                         color: isDark
-                            ? const Color(0xFF94A3B8)
-                            : const Color(0xFF64748B),
+                            ? AppColors.darkTextMuted
+                            : AppColors.lightTextMuted,
                         letterSpacing: 0.2,
                       ),
                     ),
@@ -266,33 +314,36 @@ class _SplashScreenState extends State<SplashScreen>
               const Spacer(flex: 2),
 
               // Subtle Loading Indicator & Version
-              Padding(
-                padding: const EdgeInsets.only(bottom: 24),
-                child: Column(
-                  children: [
-                    SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.2,
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          isDark ? AppColors.brandDark : AppColors.brand,
+              FadeTransition(
+                opacity: _footerFadeAnimation,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 24),
+                  child: Column(
+                    children: [
+                      SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.2,
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            isDark ? AppColors.brandDark : AppColors.brand,
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 14),
-                    Text(
-                      'v${AppConstants.appVersion} • Offline Ready',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
-                        color: isDark
-                            ? const Color(0xFF475569)
-                            : const Color(0xFF94A3B8),
-                        letterSpacing: 0.4,
+                      const SizedBox(height: 14),
+                      Text(
+                        'v${AppConstants.appVersion} • Offline Ready',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: isDark
+                              ? const Color(0xFF64748B)
+                              : const Color(0xFF94A3B8),
+                          letterSpacing: 0.4,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ],

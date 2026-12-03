@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
 import '../../main.dart';
 import '../../providers/auth_provider.dart';
+import '../../widgets/app_bottom_sheet.dart';
 import '../main_navigation_screen.dart';
 
 class AuthScreen extends StatefulWidget {
@@ -123,8 +124,12 @@ class _AuthScreenState extends State<AuthScreen>
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _ForgotPasswordSheet(
-        initialEmail: _signInEmailController.text.trim(),
+      barrierColor: Colors.black.withValues(alpha: 0.45),
+      sheetAnimationStyle: appSheetAnimationStyle,
+      builder: (_) => RepaintBoundary(
+        child: _ForgotPasswordSheet(
+          initialEmail: _signInEmailController.text.trim(),
+        ),
       ),
     );
   }

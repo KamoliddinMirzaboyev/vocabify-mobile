@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../core/constants/app_colors.dart';
+import 'app_bottom_sheet.dart';
 import '../models/card_model.dart';
 import '../models/deck_model.dart';
 import '../screens/quiz/quiz_play_screen.dart';
@@ -36,11 +37,15 @@ class CustomStudyModal extends StatefulWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => CustomStudyModal(
-        deck: deck,
-        cards: cards,
-        isGlobal: isGlobal,
-        initialMode: initialMode,
+      barrierColor: Colors.black.withValues(alpha: 0.45),
+      sheetAnimationStyle: appSheetAnimationStyle,
+      builder: (_) => RepaintBoundary(
+        child: CustomStudyModal(
+          deck: deck,
+          cards: cards,
+          isGlobal: isGlobal,
+          initialMode: initialMode,
+        ),
       ),
     );
   }

@@ -203,7 +203,7 @@ class _DeckDetailScreenState extends State<DeckDetailScreen> {
             icon: const Icon(Icons.file_upload_outlined),
             tooltip: 'JSON import',
             onPressed: () =>
-                showAddWordModal(context, deckId: widget.deckId, initialTab: 1),
+                showAddWordModal(context, deckId: widget.deckId, initialTab: 2),
           ),
           IconButton(
             icon: const Icon(

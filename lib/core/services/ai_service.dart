@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import 'api_key_store.dart';
@@ -70,15 +70,31 @@ class AiService {
 
   static const _timeout = Duration(seconds: 90);
 
+  /// Creates the HTTP client for each request; tests replace it with a mock.
+  @visibleForTesting
+  static http.Client Function() clientFactory = http.Client.new;
+
+  static Future<http.Response> _send(
+    Future<http.Response> Function(http.Client client) request, {
+    Duration timeout = _timeout,
+  }) async {
+    final client = clientFactory();
+    try {
+      return await request(client).timeout(timeout);
+    } finally {
+      client.close();
+    }
+  }
+
   /// Groq vision capable models, tried in order.
   static const groqVisionModels = [
-    'meta-llama/llama-4-scout-17b-16e-instruct',
-    'meta-llama/llama-4-maverick-17b-128e-instruct',
+    'qwen/qwen3.8-27b',
   ];
 
   /// Groq text models, tried in order.
   static const groqTextModels = [
     'llama-3.3-70b-versatile',
+    'openai/gpt-oss-120b',
     'llama-3.1-8b-instant',
   ];
 
@@ -114,6 +130,20 @@ When an image is provided:
 
 When no image is provided, generate vocabulary exactly as the user requests (respect the number of words they ask for; default to 10).''';
 
+  static const _autofillSystemPrompt =
+      '''You are a professional English-Uzbek lexicographer and linguist.
+Return ONLY a JSON object of this exact shape, with no commentary and no markdown:
+{"words":[{"word":"","translation":"","pronunciation":"","definition":"","example":"","synonyms":[],"antonyms":[]}]}
+
+Rules for translating and enriching the single English word or phrase provided by the user:
+- "word": the normalized English word or phrase.
+- "translation": accurate, natural, dictionary-grade Uzbek translation(s) in Latin script (give the primary meaning and, when helpful, 1-2 closely related nuances separated by "; ", e.g. "kutilmagan omadli topilma; tasodifiy baxt"). Never leave blank or return Russian/Cyrillic.
+- "pronunciation": accurate IPA transcription in slashes, e.g. /ˌser.ənˈdɪp.ə.ti/.
+- "definition": one crisp, clear English definition.
+- "example": one natural, practical English sentence demonstrating the word's real-world usage.
+- "synonyms" / "antonyms": up to 3 accurate synonyms and antonyms (empty array if none apply).
+Return exactly 1 item inside "words".''';
+
   static String _userPrompt(String? instruction, bool hasImage) {
     final text = instruction?.trim() ?? '';
     if (hasImage) {
@@ -122,6 +152,44 @@ When no image is provided, generate vocabulary exactly as the user requests (res
           : 'Request: $text\n\nApply this request to the image.';
     }
     return text;
+  }
+
+  /// Generates a professional Uzbek translation, IPA, definition, and example
+  /// sentence for a single English word or phrase.
+  static Future<AiWord> autofillWord({
+    required AiProvider provider,
+    required String apiKey,
+    required String word,
+  }) async {
+    final trimmed = word.trim();
+    if (trimmed.isEmpty) {
+      throw const AiException('Avval inglizcha so\'z kiriting.');
+    }
+
+    final userPrompt =
+        'Provide a professional Uzbek translation, IPA pronunciation, English definition, example sentence, synonyms, and antonyms for: "$trimmed"';
+    final raw = switch (provider) {
+      AiProvider.groq => await _callGroq(
+        apiKey,
+        userPrompt,
+        null,
+        systemPrompt: _autofillSystemPrompt,
+      ),
+      AiProvider.gemini => await _callGemini(
+        apiKey,
+        userPrompt,
+        null,
+        systemPrompt: _autofillSystemPrompt,
+      ),
+    };
+
+    final words = parseWords(raw);
+    if (words.isEmpty) {
+      throw const AiException(
+        'AI tarjima topa olmadi. So\'zni tekshirib qayta urinib ko\'ring.',
+      );
+    }
+    return words.first;
   }
 
   /// Extracts or generates words using the chosen provider.
@@ -155,21 +223,25 @@ When no image is provided, generate vocabulary exactly as the user requests (res
 
   /// Checks that a key works without spending model tokens.
   static Future<void> testKey(AiProvider provider, String apiKey) async {
-    final key = apiKey.trim();
+    final key = ApiKeyStore.sanitizeKey(apiKey);
+    if (key.isEmpty) throw const AiException('API kalitni kiriting.');
     final http.Response res;
     try {
-      res = await (switch (provider) {
-        AiProvider.groq => http.get(
-          Uri.parse('https://api.groq.com/openai/v1/models'),
-          headers: {'Authorization': 'Bearer $key'},
-        ),
-        AiProvider.gemini => http.get(
-          Uri.parse(
-            'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1',
+      res = await _send(
+        (c) => switch (provider) {
+          AiProvider.groq => c.get(
+            Uri.parse('https://api.groq.com/openai/v1/models'),
+            headers: {'Authorization': 'Bearer $key'},
           ),
-          headers: {'x-goog-api-key': key},
-        ),
-      }).timeout(const Duration(seconds: 20));
+          AiProvider.gemini => c.get(
+            Uri.parse(
+              'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1',
+            ),
+            headers: {'x-goog-api-key': key},
+          ),
+        },
+        timeout: const Duration(seconds: 20),
+      );
     } on SocketException {
       throw const AiException('Internet bilan aloqa yo\'q.');
     } on TimeoutException {
@@ -186,9 +258,13 @@ When no image is provided, generate vocabulary exactly as the user requests (res
   static Future<String> _callGroq(
     String apiKey,
     String userPrompt,
-    AiImage? image,
-  ) async {
+    AiImage? image, {
+    String systemPrompt = _systemPrompt,
+  }) async {
+    apiKey = ApiKeyStore.sanitizeKey(apiKey);
     final models = image != null ? groqVisionModels : groqTextModels;
+    // Base64-encoding a multi-MB photo would block the UI thread (jank), so
+    // it runs in a background isolate.
     final Object content = image == null
         ? userPrompt
         : [
@@ -197,7 +273,7 @@ When no image is provided, generate vocabulary exactly as the user requests (res
               'type': 'image_url',
               'image_url': {
                 'url':
-                    'data:${image.mimeType};base64,${base64Encode(image.bytes)}',
+                    'data:${image.mimeType};base64,${await compute(base64Encode, image.bytes)}',
               },
             },
           ];
@@ -205,15 +281,79 @@ When no image is provided, generate vocabulary exactly as the user requests (res
     String? lastUnavailable;
     for (final model in models) {
       try {
-        return await _groqRequest(apiKey, model, content, jsonMode: true);
+        return await _groqRequest(
+          apiKey,
+          model,
+          content,
+          jsonMode: true,
+          systemPrompt: systemPrompt,
+        );
       } on _ModelUnavailable catch (e) {
         lastUnavailable = e.message;
       }
     }
+
+    if (image != null) {
+      final liveCandidates = await _discoverGroqVisionModels(
+        apiKey,
+        exclude: models.toSet(),
+      );
+      for (final model in liveCandidates) {
+        try {
+          return await _groqRequest(
+            apiKey,
+            model,
+            content,
+            jsonMode: true,
+            systemPrompt: systemPrompt,
+          );
+        } on _ModelUnavailable catch (e) {
+          lastUnavailable = e.message;
+        }
+      }
+    }
+
     throw AiException(
       lastUnavailable ??
-          'Groq modellari hozir mavjud emas. Keyinroq urinib ko\'ring.',
+          (image != null
+              ? 'Groq rasm o\'quvchi modeli topilmadi. Rasm uchun Gemini API kalitidan foydalanishingiz mumkin.'
+              : 'Groq modellari hozir mavjud emas. Keyinroq urinib ko\'ring.'),
     );
+  }
+
+  static Future<List<String>> _discoverGroqVisionModels(
+    String apiKey, {
+    required Set<String> exclude,
+  }) async {
+    try {
+      final res = await _send(
+        (c) => c.get(
+          Uri.parse('https://api.groq.com/openai/v1/models'),
+          headers: {'Authorization': 'Bearer $apiKey'},
+        ),
+        timeout: const Duration(seconds: 12),
+      );
+      if (res.statusCode != 200) return const [];
+      final data = jsonDecode(utf8.decode(res.bodyBytes));
+      final list = data['data'];
+      if (list is! List) return const [];
+      return list
+          .whereType<Map>()
+          .map((m) => m['id']?.toString() ?? '')
+          .where((id) {
+            if (id.isEmpty || exclude.contains(id)) return false;
+            final lower = id.toLowerCase();
+            if (lower.contains('whisper') || lower.contains('guard')) {
+              return false;
+            }
+            return lower.contains('vision') ||
+                lower.contains('qwen3.8') ||
+                lower.contains('vl');
+          })
+          .toList(growable: false);
+    } catch (_) {
+      return const [];
+    }
   }
 
   static Future<String> _groqRequest(
@@ -221,30 +361,36 @@ When no image is provided, generate vocabulary exactly as the user requests (res
     String model,
     Object userContent, {
     required bool jsonMode,
+    String systemPrompt = _systemPrompt,
   }) async {
     final body = <String, dynamic>{
       'model': model,
       'temperature': 0.2,
-      'max_completion_tokens': 4096,
+      // Notebook pages can hold dozens of words; 4096 tokens truncated them.
+      'max_completion_tokens': 8192,
       'messages': [
-        {'role': 'system', 'content': _systemPrompt},
+        {'role': 'system', 'content': systemPrompt},
         {'role': 'user', 'content': userContent},
       ],
       if (jsonMode) 'response_format': {'type': 'json_object'},
     };
 
+    final encodedBody = userContent is String
+        ? jsonEncode(body)
+        : await compute(jsonEncode, body);
+
     final http.Response res;
     try {
-      res = await http
-          .post(
-            Uri.parse('https://api.groq.com/openai/v1/chat/completions'),
-            headers: {
-              'Authorization': 'Bearer $apiKey',
-              'Content-Type': 'application/json',
-            },
-            body: jsonEncode(body),
-          )
-          .timeout(_timeout);
+      res = await _send(
+        (c) => c.post(
+          Uri.parse('https://api.groq.com/openai/v1/chat/completions'),
+          headers: {
+            'Authorization': 'Bearer $apiKey',
+            'Content-Type': 'application/json',
+          },
+          body: encodedBody,
+        ),
+      );
     } on SocketException {
       throw const AiException('Internet bilan aloqa yo\'q.');
     } on TimeoutException {
@@ -256,7 +402,14 @@ When no image is provided, generate vocabulary exactly as the user requests (res
     }
 
     if (res.statusCode == 200) {
-      final data = jsonDecode(utf8.decode(res.bodyBytes));
+      final dynamic data;
+      try {
+        data = jsonDecode(utf8.decode(res.bodyBytes));
+      } on FormatException {
+        throw const AiException(
+          'Groq noto\'g\'ri javob qaytardi. Qayta urinib ko\'ring.',
+        );
+      }
       final text = data['choices']?[0]?['message']?['content'];
       if (text is String && text.trim().isNotEmpty) return text;
       throw const AiException('AI bo\'sh javob qaytardi. Qayta urinib ko\'ring.');
@@ -267,12 +420,22 @@ When no image is provided, generate vocabulary exactly as the user requests (res
     if (jsonMode &&
         res.statusCode == 400 &&
         lower.contains('response_format')) {
-      return _groqRequest(apiKey, model, userContent, jsonMode: false);
+      return _groqRequest(
+        apiKey,
+        model,
+        userContent,
+        jsonMode: false,
+        systemPrompt: systemPrompt,
+      );
     }
     if (res.statusCode == 404 ||
         lower.contains('decommissioned') ||
         lower.contains('does not exist') ||
-        lower.contains('model_not_found')) {
+        lower.contains('model_not_found') ||
+        (res.statusCode == 400 &&
+            (lower.contains('image') ||
+                lower.contains('vision') ||
+                lower.contains('multimodal')))) {
       throw _ModelUnavailable('Groq modeli topilmadi ($model).');
     }
     throw _httpError(AiProvider.groq, res);
@@ -283,22 +446,24 @@ When no image is provided, generate vocabulary exactly as the user requests (res
   static Future<String> _callGemini(
     String apiKey,
     String userPrompt,
-    AiImage? image,
-  ) async {
+    AiImage? image, {
+    String systemPrompt = _systemPrompt,
+  }) async {
+    apiKey = ApiKeyStore.sanitizeKey(apiKey);
     final parts = <Map<String, dynamic>>[
       {'text': userPrompt},
       if (image != null)
         {
           'inlineData': {
             'mimeType': image.mimeType,
-            'data': base64Encode(image.bytes),
+            'data': await compute(base64Encode, image.bytes),
           },
         },
     ];
-    final body = jsonEncode({
+    final payload = {
       'systemInstruction': {
         'parts': [
-          {'text': _systemPrompt},
+          {'text': systemPrompt},
         ],
       },
       'contents': [
@@ -307,25 +472,46 @@ When no image is provided, generate vocabulary exactly as the user requests (res
       'generationConfig': {
         'temperature': 0.2,
         'responseMimeType': 'application/json',
+        'maxOutputTokens': 8192,
       },
-    });
+    };
+    // Encoded once per variant (with / without "thinking" disabled).
+    final encoded = <bool, String>{};
+    Future<String> bodyFor(String model) async {
+      // Extraction needs no reasoning; disabling "thinking" on 2.5 models makes
+      // answers several times faster. Other models reject this field.
+      final noThinking = model.contains('2.5');
+      return encoded[noThinking] ??= await () async {
+        final data = noThinking
+            ? {
+                ...payload,
+                'generationConfig': {
+                  ...(payload['generationConfig'] as Map<String, dynamic>),
+                  'thinkingConfig': {'thinkingBudget': 0},
+                },
+              }
+            : payload;
+        return image == null ? jsonEncode(data) : await compute(jsonEncode, data);
+      }();
+    }
 
     String? lastUnavailable;
     for (final model in geminiModels) {
+      final body = await bodyFor(model);
       final http.Response res;
       try {
-        res = await http
-            .post(
-              Uri.parse(
-                'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent',
-              ),
-              headers: {
-                'x-goog-api-key': apiKey,
-                'Content-Type': 'application/json',
-              },
-              body: body,
-            )
-            .timeout(_timeout);
+        res = await _send(
+          (c) => c.post(
+            Uri.parse(
+              'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent',
+            ),
+            headers: {
+              'x-goog-api-key': apiKey,
+              'Content-Type': 'application/json',
+            },
+            body: body,
+          ),
+        );
       } on SocketException {
         throw const AiException('Internet bilan aloqa yo\'q.');
       } on TimeoutException {
@@ -337,7 +523,14 @@ When no image is provided, generate vocabulary exactly as the user requests (res
       }
 
       if (res.statusCode == 200) {
-        final data = jsonDecode(utf8.decode(res.bodyBytes));
+        final dynamic data;
+        try {
+          data = jsonDecode(utf8.decode(res.bodyBytes));
+        } on FormatException {
+          throw const AiException(
+            'Gemini noto\'g\'ri javob qaytardi. Qayta urinib ko\'ring.',
+          );
+        }
         final block = data['promptFeedback']?['blockReason'];
         if (block != null) {
           throw AiException('Gemini so\'rovni rad etdi ($block).');
@@ -357,6 +550,11 @@ When no image is provided, generate vocabulary exactly as the user requests (res
 
       if (res.statusCode == 404) {
         lastUnavailable = 'Gemini modeli topilmadi ($model).';
+        continue;
+      }
+      if (res.statusCode == 503 || res.statusCode == 500) {
+        // Overloaded model: another one may still answer.
+        lastUnavailable = 'Gemini serveri hozir band. Keyinroq urinib ko\'ring.';
         continue;
       }
       throw _httpError(AiProvider.gemini, res);
@@ -408,6 +606,48 @@ When no image is provided, generate vocabulary exactly as the user requests (res
     }
   }
 
+  /// Recovers the complete `{...}` objects from truncated JSON text.
+  static List<dynamic>? _salvageObjects(String text) {
+    final start = text.indexOf('[');
+    final from = start == -1 ? 0 : start;
+    final objects = <dynamic>[];
+    var depth = 0;
+    var inString = false;
+    var escaped = false;
+    var objStart = -1;
+    for (var i = from; i < text.length; i++) {
+      final ch = text[i];
+      if (inString) {
+        if (escaped) {
+          escaped = false;
+        } else if (ch == '\\') {
+          escaped = true;
+        } else if (ch == '"') {
+          inString = false;
+        }
+        continue;
+      }
+      if (ch == '"') {
+        inString = true;
+      } else if (ch == '{') {
+        // Depth 1 is the wrapper object ({"words": [...]}) or a bare item.
+        depth++;
+        if (depth == 2 || (depth == 1 && start != -1 && i > start)) {
+          objStart = i;
+        }
+      } else if (ch == '}') {
+        if (objStart != -1 && depth <= 2) {
+          try {
+            objects.add(jsonDecode(text.substring(objStart, i + 1)));
+          } catch (_) {}
+          objStart = -1;
+        }
+        if (depth > 0) depth--;
+      }
+    }
+    return objects.isEmpty ? null : objects;
+  }
+
   static String? _joinList(dynamic v) {
     if (v == null) return null;
     final text = v is List
@@ -423,6 +663,10 @@ When no image is provided, generate vocabulary exactly as the user requests (res
   /// text around the JSON, and drops duplicates / incomplete entries.
   static List<AiWord> parseWords(String raw) {
     var text = raw.trim();
+    text = text.replaceAll(
+      RegExp(r'<think>[\s\S]*?</think>', caseSensitive: false),
+      '',
+    );
     text = text.replaceAll(RegExp(r'```(?:json)?', caseSensitive: false), '');
 
     dynamic parsed;
@@ -435,6 +679,8 @@ When no image is provided, generate vocabulary exactly as the user requests (res
         break;
       } catch (_) {}
     }
+    // A long answer can be cut off mid-way: keep every complete word object.
+    parsed ??= _salvageObjects(text);
     if (parsed == null) return [];
 
     List<dynamic> list;

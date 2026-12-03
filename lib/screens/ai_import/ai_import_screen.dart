@@ -42,12 +42,14 @@ class _AiImportScreenState extends State<AiImportScreen> {
   bool _keysLoading = true;
 
   String? _deckId;
+  bool _deckTouched = false;
   AiImage? _image;
 
   bool _generating = false;
   bool _saving = false;
   String? _error;
   List<_Entry> _results = [];
+  Set<String> _existing = const {};
 
   static const _imageSuggestions = [
     'Barcha so\'zlarni qo\'sh',
@@ -65,15 +67,27 @@ class _AiImportScreenState extends State<AiImportScreen> {
   @override
   void initState() {
     super.initState();
-    _deckId = widget.initialDeckId;
+    final decks = context.read<DecksProvider>().decks;
+    _deckId =
+        widget.initialDeckId ?? (decks.isNotEmpty ? decks.first.id : _newDeckId);
     _loadKeys();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final decks = context.read<DecksProvider>().decks;
-      if (_deckId == null) {
-        setState(() => _deckId = decks.isNotEmpty ? decks.first.id : _newDeckId);
-      }
-    });
+    _recoverLostImage();
+  }
+
+  /// On low-memory Android devices the camera app can kill this activity; the
+  /// photo is then delivered here after the app restarts.
+  Future<void> _recoverLostImage() async {
+    if (kIsWeb || !Platform.isAndroid) return;
+    try {
+      final lost = await _picker.retrieveLostData();
+      final file = lost.file;
+      if (lost.isEmpty || file == null) return;
+      final bytes = await file.readAsBytes();
+      if (!mounted || bytes.length > AiService.maxImageBytes) return;
+      setState(() => _image = AiImage(bytes, AiImage.detectMime(bytes)));
+    } catch (e) {
+      debugPrint('Lost image recovery failed: $e');
+    }
   }
 
   @override
@@ -269,9 +283,6 @@ class _AiImportScreenState extends State<AiImportScreen> {
         .toSet();
   }
 
-  bool _isDuplicate(AiWord w) =>
-      _existingWords().contains(w.word.trim().toLowerCase());
-
   Future<void> _generate() async {
     FocusScope.of(context).unfocus();
     final provider = _provider;
@@ -302,6 +313,7 @@ class _AiImportScreenState extends State<AiImportScreen> {
       if (!mounted) return;
       final existing = _existingWords();
       setState(() {
+        _existing = existing;
         _results = words
             .map(
               (w) => _Entry(
@@ -357,6 +369,9 @@ class _AiImportScreenState extends State<AiImportScreen> {
         );
         if (deck == null) throw Exception('To\'plam yaratilmadi');
         deckId = deck.id;
+        // If saving the words fails, a retry must reuse this deck instead of
+        // creating a second one.
+        if (mounted) setState(() => _deckId = deck.id);
       }
 
       final count = await cardsProv.bulkImportCards(
@@ -390,6 +405,10 @@ class _AiImportScreenState extends State<AiImportScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final muted = isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
     final decks = context.watch<DecksProvider>().decks;
+    // Decks may finish loading after this screen opened.
+    if (!_deckTouched && _deckId == _newDeckId && decks.isNotEmpty) {
+      _deckId = decks.first.id;
+    }
     final deckValue =
         (_deckId == _newDeckId || decks.any((d) => d.id == _deckId))
         ? _deckId
@@ -436,7 +455,10 @@ class _AiImportScreenState extends State<AiImportScreen> {
                           ],
                           onChanged: _saving
                               ? null
-                              : (v) => setState(() => _deckId = v),
+                              : (v) => setState(() {
+                                  _deckTouched = true;
+                                  _deckId = v;
+                                }),
                         ),
                         if (_deckId == _newDeckId) ...[
                           const SizedBox(height: 12),
@@ -520,6 +542,21 @@ class _AiImportScreenState extends State<AiImportScreen> {
                     style: ElevatedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                     ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.info_outline_rounded, size: 14, color: muted),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'Rasm va so\'rov matni tanlangan AI xizmatiga '
+                          '(${_provider?.label ?? 'Groq / Gemini'}) yuboriladi.',
+                          style: TextStyle(fontSize: 11.5, color: muted),
+                        ),
+                      ),
+                    ],
                   ),
                   if (_error != null) _buildError(),
                   if (_results.isNotEmpty) _buildResults(isDark, muted),
@@ -685,7 +722,12 @@ class _AiImportScreenState extends State<AiImportScreen> {
                 width: double.infinity,
                 constraints: const BoxConstraints(maxHeight: 260),
                 color: isDark ? AppColors.darkSecondary : AppColors.lightSecondary,
-                child: Image.memory(_image!.bytes, fit: BoxFit.contain),
+                child: Image.memory(
+                  _image!.bytes,
+                  fit: BoxFit.contain,
+                  cacheWidth: 900,
+                  gaplessPlayback: true,
+                ),
               ),
               Positioned(
                 top: 8,
@@ -758,6 +800,7 @@ class _AiImportScreenState extends State<AiImportScreen> {
 
   Widget _buildResults(bool isDark, Color muted) {
     final allSelected = _results.every((e) => e.selected);
+    final existing = _existing;
     return Padding(
       padding: const EdgeInsets.only(top: 24),
       child: Column(
@@ -786,16 +829,21 @@ class _AiImportScreenState extends State<AiImportScreen> {
           ),
           const SizedBox(height: 4),
           for (var i = 0; i < _results.length; i++)
-            _buildWordTile(i, isDark, muted),
+            _buildWordTile(i, isDark, muted, existing),
         ],
       ),
     );
   }
 
-  Widget _buildWordTile(int index, bool isDark, Color muted) {
+  Widget _buildWordTile(
+    int index,
+    bool isDark,
+    Color muted,
+    Set<String> existing,
+  ) {
     final entry = _results[index];
     final w = entry.word;
-    final duplicate = _isDuplicate(w);
+    final duplicate = existing.contains(w.word.trim().toLowerCase());
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),

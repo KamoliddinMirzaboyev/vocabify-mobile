@@ -7,7 +7,6 @@ import '../../providers/decks_provider.dart';
 import '../../providers/cards_provider.dart';
 import '../../providers/stats_provider.dart';
 import '../../widgets/skeleton/app_skeleton.dart';
-import '../../widgets/motion_widgets.dart';
 import '../study/study_screen.dart';
 import '../decks/decks_screen.dart';
 import '../decks/deck_detail_screen.dart';
@@ -98,9 +97,7 @@ class _HomeScreenState extends State<HomeScreen>
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // 1. Streak & Goal Hero Card
-              MotionFadeSlide(
-                delay: Duration.zero,
-                child: Container(
+              Container(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       colors: isDark
@@ -235,13 +232,10 @@ class _HomeScreenState extends State<HomeScreen>
                   ],
                 ),
               ),
-              ),
               const SizedBox(height: 16),
 
               // 2. Action Buttons (Takrorlash & Yozib yodlash)
-              MotionFadeSlide(
-                delay: const Duration(milliseconds: 60),
-                child: Row(
+              Row(
                 children: [
                   Expanded(
                     child: InkWell(
@@ -343,13 +337,10 @@ class _HomeScreenState extends State<HomeScreen>
                   ),
                 ],
               ),
-              ),
               const SizedBox(height: 14),
 
               // 2.5 Aralash Sinov (Global Random Mix)
-              MotionFadeSlide(
-                delay: const Duration(milliseconds: 110),
-                child: InkWell(
+              InkWell(
                 onTap: allCards.isNotEmpty
                     ? () => CustomStudyModal.show(
                           context,
@@ -463,13 +454,10 @@ class _HomeScreenState extends State<HomeScreen>
                   ),
                 ),
               ),
-              ),
               const SizedBox(height: 16),
 
               // 3. Mini Stats Grid
-              MotionFadeSlide(
-                delay: const Duration(milliseconds: 160),
-                child: Column(
+              Column(
                   children: [
                     Row(
                 children: [
@@ -520,13 +508,10 @@ class _HomeScreenState extends State<HomeScreen>
               ),
                   ],
                 ),
-              ),
               const SizedBox(height: 18),
 
               // 4. Decks Preview Card
-              MotionFadeSlide(
-                delay: const Duration(milliseconds: 210),
-                child: Container(
+              Container(
                 decoration: BoxDecoration(
                   color: isDark ? AppColors.darkCard : Colors.white,
                   borderRadius: BorderRadius.circular(24),
@@ -756,7 +741,6 @@ class _HomeScreenState extends State<HomeScreen>
                     ),
                   ],
                 ),
-              ),
               ),
               const SizedBox(height: 24),
             ],

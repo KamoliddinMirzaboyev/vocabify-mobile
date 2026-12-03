@@ -1,47 +1,19 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'app_colors.dart';
 
-class _SmoothPageTransitionsBuilder extends PageTransitionsBuilder {
-  const _SmoothPageTransitionsBuilder();
-
-  @override
-  Widget buildTransitions<T>(
-    PageRoute<T> route,
-    BuildContext context,
-    Animation<double> animation,
-    Animation<double> secondaryAnimation,
-    Widget child,
-  ) {
-    final curve = CurvedAnimation(
-      parent: animation,
-      curve: Curves.easeOutCubic,
-      reverseCurve: Curves.easeInCubic,
-    );
-    final slide = Tween<Offset>(
-      begin: const Offset(0.05, 0),
-      end: Offset.zero,
-    ).animate(curve);
-
-    return FadeTransition(
-      opacity: curve,
-      child: SlideTransition(
-        position: slide,
-        child: RepaintBoundary(child: child),
-      ),
-    );
-  }
-}
-
 class AppTheme {
+  // Platform-native transitions: GPU-composited, no offscreen opacity layers
+  // (the previous fade+slide caused flicker on busy screens).
   static const _pageTransitionsTheme = PageTransitionsTheme(
     builders: {
-      TargetPlatform.android: _SmoothPageTransitionsBuilder(),
-      TargetPlatform.iOS: _SmoothPageTransitionsBuilder(),
-      TargetPlatform.macOS: _SmoothPageTransitionsBuilder(),
-      TargetPlatform.windows: _SmoothPageTransitionsBuilder(),
-      TargetPlatform.linux: _SmoothPageTransitionsBuilder(),
+      TargetPlatform.android: ZoomPageTransitionsBuilder(),
+      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+      TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+      TargetPlatform.windows: ZoomPageTransitionsBuilder(),
+      TargetPlatform.linux: ZoomPageTransitionsBuilder(),
     },
   );
 
