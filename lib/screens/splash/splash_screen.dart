@@ -27,6 +27,7 @@ class _SplashScreenState extends State<SplashScreen>
   late final Animation<double> _titleFadeAnimation;
   late final Animation<double> _titleSlideAnimation;
   late final Animation<double> _footerFadeAnimation;
+  Timer? _bootTimer;
 
   @override
   void initState() {
@@ -84,6 +85,7 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   void dispose() {
+    _bootTimer?.cancel();
     _animController.dispose();
     super.dispose();
   }
@@ -133,8 +135,12 @@ class _SplashScreenState extends State<SplashScreen>
 
     final elapsed = DateTime.now().difference(startTime).inMilliseconds;
     const minDisplayMs = 1150;
-    if (elapsed < minDisplayMs) {
-      await Future.delayed(Duration(milliseconds: minDisplayMs - elapsed));
+    if (elapsed < minDisplayMs && mounted) {
+      final completer = Completer<void>();
+      _bootTimer = Timer(Duration(milliseconds: minDisplayMs - elapsed), () {
+        if (!completer.isCompleted) completer.complete();
+      });
+      await completer.future;
     }
 
     if (!mounted) return;

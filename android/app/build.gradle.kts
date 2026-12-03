@@ -33,6 +33,12 @@ android {
     compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
+    // The release lint "vital" pass crashes inside the Android lint tool itself
+    // (detector error) and blocks assembleRelease; it is not a code issue.
+    lint {
+        checkReleaseBuilds = false
+    }
+
     compileOptions {
         isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
