@@ -7,7 +7,7 @@ Ushbu qo'llanma **Vocabify** ilovasini Google Play Console orqali Play Marketga 
 ## 1. Ilova Identifikatorlari va Texnik Talablar
 
 - **Package Name (Application ID):** `com.vocabify.vocabify_app`
-- **Minimum SDK:** `21` (Android 5.0 Lollipop — barcha faol qurilmalarning 99.5%+ qamrovi)
+- **Minimum SDK:** `24` (Android 7.0 — `flutter.minSdkVersion`, Flutter 3.50.1 qiymati)
 - **Target SDK:** `34`+ (Google Play Store talablariga 100% mos)
 - **Build Formati:** `.aab` (Android App Bundle — Play Store faqat AAB qabul qiladi)
 - **Bildirishnomalar rejimi:** `inexactAllowWhileIdle` (Google Play ning cheklovchi `SCHEDULE_EXACT_ALARM` ruxsatnomasini talab qilmaydi, tekshiruvdan oson o'tadi).
@@ -47,7 +47,7 @@ Yig'ilgan fayl quyidagi yo'lda hosil bo'ladi:
 build/app/outputs/bundle/release/app-release.aab
 ```
 
-*Joriy versiya: `version: 1.0.5+6`*
+*Joriy versiya: `version: 1.0.6+7`*
 
 Tayyorlangan App Bundle fayli loyiha asosiy papkasida ham tayyorlab qo'yilgan:
 👉 `Vocabify.aab` (~57 MB)
