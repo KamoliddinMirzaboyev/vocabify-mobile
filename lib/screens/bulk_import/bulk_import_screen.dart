@@ -186,11 +186,13 @@ class _BulkImportScreenState extends State<BulkImportScreen> {
         final box = context.findRenderObject() as RenderBox?;
         final origin =
             box != null ? (box.localToGlobal(Offset.zero) & box.size) : null;
-        // ignore: deprecated_member_use
-        await Share.shareXFiles(
-          [XFile(file.path)],
-          subject: 'Vocabify export',
-          sharePositionOrigin: origin,
+        await SharePlus.instance.share(
+          ShareParams(
+            files: [XFile(file.path, mimeType: 'application/json')],
+            title: 'Vocabify so\'zlarini ulashish',
+            subject: 'Vocabify export',
+            sharePositionOrigin: origin,
+          ),
         );
       }
     } catch (e) {
