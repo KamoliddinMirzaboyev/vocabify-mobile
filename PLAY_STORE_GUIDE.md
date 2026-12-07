@@ -80,12 +80,12 @@ Tayyorlangan App Bundle fayli loyiha asosiy papkasida ham tayyorlab qo'yilgan:
 
 ### C. Maxfiylik siyosati (Privacy Policy):
 Play Console'da `App content` -> `Privacy policy` bo'limiga [PRIVACY_POLICY.md](./PRIVACY_POLICY.md) ning GitHub xomaki (raw) havolasini kiriting:
-`https://raw.githubusercontent.com/KamoliddinMirzaboyev/vocabify-mobile/main/PRIVACY_POLICY.md`
+`https://kamoliddinmirzaboyev.github.io/vocabify-mobile/` (GitHub Pages: Settings → Pages → Branch `main`, folder `/docs`)
 
 ### D. Ma'lumotlar xavfsizligi (Data Safety Section):
 Play Console anketasida quyidagilarni belgilang:
 - **Ma'lumotlar to'planadimi?** Ha (Email, foydalanuvchi nomi, o'rganish statistikasi — faqat hisob xavfsizligi va o'quv jarayoni uchun).
-- **Uchinchi shaxslarga beriladimi?** Yo'q (reklama tarmoqlari umuman yo'q).
+- **Uchinchi shaxslarga beriladimi?** Faqat foydalanuvchi AI funksiyasini yoqsa: matn/rasm tanlangan AI xizmatiga (Groq/Gemini) yuboriladi. Reklama tarmoqlari yo'q.
 - **Shifrlanganmi?** Ha, barcha ma'lumotlar tranzitda shifrlangan (HTTPS/TLS).
 - **Hisobni o'chirish imkoniyati bormi?** Ha.
 
