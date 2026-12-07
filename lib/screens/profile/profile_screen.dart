@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/constants/app_colors.dart';
+import '../../core/constants/app_constants.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/services/widget_service.dart';
 import '../../providers/auth_provider.dart';
@@ -1102,6 +1104,47 @@ class _ProfileScreenState extends State<ProfileScreen>
                       ),
                       const SizedBox(width: 4),
                       const Icon(
+                        Icons.chevron_right_rounded,
+                        color: Colors.grey,
+                        size: 20,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+
+            // Privacy Policy Card
+            Container(
+              decoration: BoxDecoration(
+                color: isDark ? AppColors.darkCard : Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                ),
+              ),
+              child: InkWell(
+                onTap: () => launchUrl(
+                  Uri.parse(AppConstants.privacyPolicyUrl),
+                  mode: LaunchMode.externalApplication,
+                ),
+                borderRadius: BorderRadius.circular(20),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  child: Row(
+                    children: [
+                      Icon(Icons.privacy_tip_rounded, size: 22),
+                      SizedBox(width: 14),
+                      Text(
+                        'Maxfiylik siyosati',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Spacer(),
+                      Icon(
                         Icons.chevron_right_rounded,
                         color: Colors.grey,
                         size: 20,

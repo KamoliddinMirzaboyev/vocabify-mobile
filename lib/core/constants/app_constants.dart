@@ -4,6 +4,9 @@ class AppConstants {
   /// Keep in sync with `version:` in pubspec.yaml (a test enforces this).
   static const String appVersion = '1.0.6';
 
+  static const String privacyPolicyUrl =
+      'https://vocabify-mobile-doc.vercel.app/';
+
   // Supabase Configuration
   static const String supabaseUrl = 'https://iqribysjojmpjjctjlbf.supabase.co';
   static const String supabaseAnonKey =

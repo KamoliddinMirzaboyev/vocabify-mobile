@@ -80,7 +80,7 @@ Tayyorlangan App Bundle fayli loyiha asosiy papkasida ham tayyorlab qo'yilgan:
 
 ### C. Maxfiylik siyosati (Privacy Policy):
 Play Console'da `App content` -> `Privacy policy` bo'limiga [PRIVACY_POLICY.md](./PRIVACY_POLICY.md) ning GitHub xomaki (raw) havolasini kiriting:
-`https://kamoliddinmirzaboyev.github.io/vocabify-mobile/` (GitHub Pages: Settings → Pages → Branch `main`, folder `/docs`)
+`https://vocabify-mobile-doc.vercel.app/` (Vercel, `docs/` papkasidan deploy qilinadi)
 
 ### D. Ma'lumotlar xavfsizligi (Data Safety Section):
 Play Console anketasida quyidagilarni belgilang:

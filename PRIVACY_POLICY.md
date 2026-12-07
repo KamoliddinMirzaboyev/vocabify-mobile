@@ -70,7 +70,7 @@ Ilova geolokatsiya, kontaktlar yoki mikrofon kabi ruxsatnomalarni talab qilmaydi
 
 Google Play Store talablariga muvofiq, foydalanuvchilar o'z hisoblarini to'liq o'chirish huquqiga ega:
 - **Ilova ichida:** Foydalanuvchi istalgan vaqtda `Profil` bo'limiga kirib, **"Hisobni butunlay o'chirish"** tugmasini bosish orqali o'z hisobini, barcha to'plamlarini, kartalarini va o'rganish tarixini bir zumda butunlay o'chirishi mumkin.
-- **Masofaviy so'rov:** Shuningdek, foydalanuvchi `support@vocabify.uz` elektron pochtasiga xat yuborish orqali hisobini o'chirishni talab qilishi mumkin.
+- **Masofaviy so'rov:** Shuningdek, foydalanuvchi `kamoliddinmirzaboyev2005@gmail.com` elektron pochtasiga xat yuborish orqali hisobini o'chirishni talab qilishi mumkin.
 - Hisob o'chirilganda, barcha shaxsiy ma'lumotlar server ma'lumotlar bazasidan qaytarib bo'lmas tarzda tozalanadi.
 
 ---
@@ -78,5 +78,5 @@ Google Play Store talablariga muvofiq, foydalanuvchilar o'z hisoblarini to'liq o
 ## 6. Aloqa
 
 Agar ushbu Maxfiylik Siyosati bo'yicha savollaringiz bo'lsa, biz bilan bog'lanishingiz mumkin:
-- **Email:** support@vocabify.uz
+- **Email:** kamoliddinmirzaboyev2005@gmail.com
 - **GitHub:** https://github.com/KamoliddinMirzaboyev/vocabify-mobile
